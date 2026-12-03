@@ -13,6 +13,8 @@ import {
 import { PurchaseOrder, PurchaseOrderLine } from '../../types';
 import { formatPoLineRateLabel } from '../../utils/purchaseOrderMath';
 import { getPurchaseOrders } from '../../db/roomDatabase';
+import { AppModal } from '../ui/AppModal';
+import { useModalBackHandler } from '../../hooks/useModalBackHandler';
 
 export interface SelectedPoReceiveLine {
   poLineId: string;
@@ -152,43 +154,42 @@ export const PurchaseOrderPickerModal: React.FC<PurchaseOrderPickerModalProps> =
     onSelectLines({ po: selectedPo, selectedLines: chosen });
   };
 
+  useModalBackHandler(
+    Boolean(isOpen && selectedPo),
+    () => setSelectedPo(null),
+    'po_picker_selected_po'
+  );
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4">
-      <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
-        {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            {selectedPo && (
-              <button
-                type="button"
-                onClick={() => setSelectedPo(null)}
-                className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer shrink-0"
-                title="Back to Purchase Orders"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </button>
-            )}
-            <div className="min-w-0">
-              <h2 className="text-base font-bold text-slate-900 truncate">
-                {selectedPo ? `Receive Items from ${selectedPo.poNumber}` : 'Select Approved Purchase Order'}
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {selectedPo
-                  ? 'Pick the products to load. Receiving automatically maps to original Inventory Master code & name.'
-                  : 'Only manager-approved Purchase Orders appear here for receiving.'}
-              </p>
-            </div>
-          </div>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      modalId="purchase_order_picker_modal"
+      theme="light"
+      maxWidthClass="max-w-4xl"
+      title={selectedPo ? `Receive Items from ${selectedPo.poNumber}` : 'Select Approved Purchase Order'}
+      subtitle={
+        selectedPo
+          ? 'Pick the products to load. Receiving automatically maps to original Inventory Master code & name.'
+          : 'Only manager-approved Purchase Orders appear here for receiving.'
+      }
+      headerIcon={
+        selectedPo ? (
           <button
             type="button"
-            onClick={onClose}
-            className="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition cursor-pointer shrink-0"
+            onClick={() => setSelectedPo(null)}
+            className="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center cursor-pointer shrink-0"
+            title="Back to Purchase Orders"
+            aria-label="Back to Purchase Orders"
           >
-            <X className="w-5 h-5" />
+            <ArrowLeft className="w-4 h-4" />
           </button>
-        </div>
+        ) : undefined
+      }
+      bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
+    >
 
         {/* Content */}
         {!selectedPo ? (
@@ -432,7 +433,6 @@ export const PurchaseOrderPickerModal: React.FC<PurchaseOrderPickerModalProps> =
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </AppModal>
   );
 };

@@ -3,7 +3,6 @@ import { CashAccount } from '../../types';
 import { createCommercialBankAccount } from '../../services/cashCustodyService';
 import { formatNativeAmount } from './AccountStatementModal';
 import {
-  X,
   Landmark,
   Smartphone,
   CreditCard,
@@ -11,6 +10,7 @@ import {
   ArrowRight,
   Plus,
 } from 'lucide-react';
+import { AppModal } from '../ui/AppModal';
 
 interface CommercialBanksModalProps {
   isOpen: boolean;
@@ -84,37 +84,54 @@ export const CommercialBanksModal: React.FC<CommercialBanksModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
-      <div className="bg-slate-900 border border-cyan-500/40 rounded-3xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-        {/* Header */}
-        <div className="p-4 sm:p-5 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center space-x-2.5 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-cyan-600/20 text-cyan-400 flex items-center justify-center border border-cyan-500/40 shrink-0">
-              <Landmark className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-sm font-bold text-white truncate">{title}</h3>
-              <p className="text-[11px] text-slate-400 truncate">{subtitle}</p>
-            </div>
-          </div>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={title}
+      subtitle={subtitle}
+      maxWidthClass="max-w-lg"
+      modalId="commercial_banks_modal"
+      panelClassName="border-cyan-500/40"
+      bodyClassName="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4"
+      headerIcon={
+        <div className="w-10 h-10 rounded-2xl bg-cyan-600/20 text-cyan-400 flex items-center justify-center border border-cyan-500/40">
+          <Landmark className="w-5 h-5" />
+        </div>
+      }
+      footer={
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={onClose}
-            className="p-1.5 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white shrink-0"
+            onClick={() => {
+              onClose();
+              onDeposit();
+            }}
+            className="flex-1 py-2.5 px-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition flex items-center justify-center space-x-1.5 shadow-md"
           >
-            <X className="w-4 h-4" />
+            <PlusCircle className="w-3.5 h-3.5" />
+            <span>Deposit Cash</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onWithdraw();
+            }}
+            className="flex-1 py-2.5 px-3 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition flex items-center justify-center space-x-1.5 shadow-md"
+          >
+            <Landmark className="w-3.5 h-3.5" />
+            <span>Withdraw Cash</span>
           </button>
         </div>
-
-        {/* Body */}
-        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
+      }
+    >
           {/* Combined Base USD Total + Mobile Money Native Breakdown */}
           <div className="bg-slate-950/90 border border-cyan-500/30 rounded-2xl p-4 text-center space-y-2">
             <div className="text-[10px] uppercase tracking-wider text-cyan-400 font-bold font-mono">
               Combined Commercial Bank &amp; Electronic Balance (Base USD)
             </div>
             <div className="text-3xl font-black text-white font-mono tabular-nums">
-              ${totalBankBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              ${(Number(totalBankBalance) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
             {mobileMoneyAccounts.length > 0 && (
               <div className="flex items-center justify-center flex-wrap gap-2 pt-1">
@@ -276,34 +293,6 @@ export const CommercialBanksModal: React.FC<CommercialBanksModalProps> = ({
               })
             )}
           </div>
-        </div>
-
-        {/* Footer Actions */}
-        <div className="p-4 bg-slate-950 border-t border-slate-800 flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onDeposit();
-            }}
-            className="flex-1 py-2.5 px-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition flex items-center justify-center space-x-1.5 shadow-md"
-          >
-            <PlusCircle className="w-3.5 h-3.5" />
-            <span>Deposit Cash</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onWithdraw();
-            }}
-            className="flex-1 py-2.5 px-3 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition flex items-center justify-center space-x-1.5 shadow-md"
-          >
-            <Landmark className="w-3.5 h-3.5" />
-            <span>Withdraw Cash</span>
-          </button>
-        </div>
-      </div>
-    </div>
+    </AppModal>
   );
 };

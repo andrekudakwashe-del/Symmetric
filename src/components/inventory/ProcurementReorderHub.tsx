@@ -55,6 +55,7 @@ import {
   SupplierInvoiceVoucher,
 } from '../../types';
 import { Company } from '../../data/saasData';
+import { AppModal } from '../ui/AppModal';
 import {
   getInventoryItems,
   getSuppliers,
@@ -288,6 +289,8 @@ export const ProcurementReorderHub: React.FC<ProcurementReorderHubProps> = ({
   const [poCustomLines, setPoCustomLines] = useState<PoLineItem[]>([]);
   const [adHocSearchQuery, setAdHocSearchQuery] = useState('');
   const [isAdHocDropdownOpen, setIsAdHocDropdownOpen] = useState(false);
+  const poSupplierDropdownRef = useRef<HTMLDivElement>(null);
+  const adHocDropdownRef = useRef<HTMLDivElement>(null);
   const [copyFeedback, setCopyFeedback] = useState(false);
 
   // Purchase Order Auto-Save Draft State (for clerk exit / power outage recovery)
@@ -298,6 +301,36 @@ export const ProcurementReorderHub: React.FC<ProcurementReorderHubProps> = ({
   const [poSupplierSearchQuery, setPoSupplierSearchQuery] = useState('');
   const [isPoSupplierDropdownOpen, setIsPoSupplierDropdownOpen] = useState(false);
   const [isSupplierRegModalOpen, setIsSupplierRegModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isPoSupplierDropdownOpen && !isAdHocDropdownOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (isPoSupplierDropdownOpen && poSupplierDropdownRef.current && !poSupplierDropdownRef.current.contains(target)) {
+        setIsPoSupplierDropdownOpen(false);
+      }
+      if (isAdHocDropdownOpen && adHocDropdownRef.current && !adHocDropdownRef.current.contains(target)) {
+        setIsAdHocDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (isPoSupplierDropdownOpen) {
+          setIsPoSupplierDropdownOpen(false);
+          e.stopImmediatePropagation();
+        } else if (isAdHocDropdownOpen) {
+          setIsAdHocDropdownOpen(false);
+          e.stopImmediatePropagation();
+        }
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [isPoSupplierDropdownOpen, isAdHocDropdownOpen]);
 
   // Product-Supplier Switcher & Multi-vendor management
   const [itemSupplierOverrides, setItemSupplierOverrides] = useState<Record<string, string>>({});
@@ -3004,62 +3037,93 @@ ${poTotals.freight > 0 ? `• Freight / Delivery: *$${poTotals.freight.toFixed(2
       {/* BEST-IN-CLASS COMMERCIAL PURCHASE ORDER MODAL */}
       {/* ========================================================================= */}
       {isPoModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-0 sm:p-5 overflow-y-auto">
-          <div className="bg-white rounded-none sm:rounded-3xl max-w-4xl w-full shadow-2xl border-0 sm:border sm:border-slate-300 overflow-hidden my-0 sm:my-6 flex flex-col h-full sm:h-auto sm:max-h-[92vh]">
-            {/* Modal Header Bar */}
-            <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-3">
-                <span className="p-2 bg-indigo-500/20 border border-indigo-400/30 rounded-xl text-indigo-400">
-                  <FileSpreadsheet className="w-5 h-5" />
-                </span>
-                <div>
-                  <h3 className="font-black text-sm sm:text-base flex items-center gap-2">
-                    Commercial Purchase Order Slip
-                    <span className="text-[10px] font-mono px-2 py-0.5 bg-emerald-500/20 text-emerald-300 rounded border border-emerald-400/30">
-                      OFFICIAL VOUCHER
-                    </span>
-                    {lastPoDraftSavedAt && (
-                      <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                        Auto-Saved ({lastPoDraftSavedAt})
-                      </span>
-                    )}
-                  </h3>
-                  <div className="text-[11px] text-slate-400 font-mono">
-                    Ref: {generatedPoNumber} &bull; Date: {todayStr}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>Print</span>
-                </button>
+        <AppModal
+          isOpen={true}
+          onClose={() => setIsPoModalOpen(false)}
+          title="Commercial Purchase Order Slip"
+          headerMeta={`Ref: ${generatedPoNumber} • Date: ${todayStr}${lastPoDraftSavedAt ? ` • Auto-Saved (${lastPoDraftSavedAt})` : ''}`}
+          headerIcon={
+            <span className="p-2 bg-indigo-500/20 border border-indigo-400/30 rounded-xl text-indigo-400 inline-flex">
+              <FileSpreadsheet className="w-5 h-5" />
+            </span>
+          }
+          headerClassName="no-print bg-slate-900 border-slate-800 text-white"
+          footerClassName="no-print bg-slate-50 border-slate-200"
+          theme="light"
+          maxWidthClass="max-w-4xl"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-8 space-y-6 text-slate-900"
+          headerActions={
+            <>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyWhatsAppOrder}
+                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                {copyFeedback ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span className="hidden sm:inline">{copyFeedback ? 'Copied!' : 'WhatsApp Text'}</span>
+              </button>
+            </>
+          }
+          footer={
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 flex-wrap">
                 <button
                   type="button"
                   onClick={handleCopyWhatsAppOrder}
-                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
                 >
                   {copyFeedback ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copyFeedback ? 'Copied!' : 'WhatsApp Text'}</span>
+                  <span>{copyFeedback ? 'Copied to Clipboard!' : 'Copy WhatsApp Order'}</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsPoModalOpen(false)}
-                  className="p-1.5 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white cursor-pointer"
+                  onClick={handleExportPoCsv}
+                  className="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
                 >
-                  <X className="w-5 h-5" />
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download CSV</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2.5 flex-wrap">
+                {poCustomLines.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleDiscardPoDraft}
+                    className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition cursor-pointer"
+                    title="Clear all line items and discard the auto-saved purchase order draft"
+                  >
+                    Discard Draft
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setIsPoModalOpen(false)}
+                  className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl text-xs font-bold transition cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSendToDirectGrv}
+                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-indigo-600/20 cursor-pointer"
+                >
+                  <Truck className="w-4 h-4" />
+                  <span>Dispatch to Direct GRV</span>
                 </button>
               </div>
             </div>
-
-            {/* Scrollable Printable PO Document Content */}
-            <div className="p-5 sm:p-8 space-y-6 overflow-y-auto text-slate-900" id="printable-purchase-order">
+          }
+        >
+          <div className="space-y-6" id="printable-purchase-order">
               {/* TOP LETTERHEAD: Buyer Company & Vendor Profile */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border-b border-slate-200 pb-5">
                 {/* 1. BUYER (Company & Branch Profile) */}
@@ -3105,7 +3169,7 @@ ${poTotals.freight > 0 ? `• Freight / Delivery: *$${poTotals.freight.toFixed(2
                   </div>
 
                   {/* Searchable Supplier Combobox Selector */}
-                  <div className="relative">
+                  <div ref={poSupplierDropdownRef} className="relative">
                     <div
                       onClick={() => setIsPoSupplierDropdownOpen(!isPoSupplierDropdownOpen)}
                       className="w-full py-2 px-3 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 cursor-pointer flex items-center justify-between shadow-xs hover:border-indigo-500 transition"
@@ -3130,12 +3194,7 @@ ${poTotals.freight > 0 ? `• Freight / Delivery: *$${poTotals.freight.toFixed(2
 
                     {/* Search & Filter Dropdown Popover */}
                     {isPoSupplierDropdownOpen && (
-                      <>
-                        <div
-                          className="fixed inset-0 z-30"
-                          onClick={() => setIsPoSupplierDropdownOpen(false)}
-                        />
-                        <div className="absolute left-0 right-0 top-full mt-1.5 z-40 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 space-y-2 max-h-72 flex flex-col animate-in fade-in zoom-in-95 duration-150">
+                      <div className="absolute left-0 right-0 top-full mt-1.5 z-40 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 space-y-2 max-h-72 flex flex-col animate-in fade-in zoom-in-95 duration-150">
                           {/* Search Input Field */}
                           <div className="relative shrink-0">
                             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
@@ -3232,8 +3291,7 @@ ${poTotals.freight > 0 ? `• Freight / Delivery: *$${poTotals.freight.toFixed(2
                               <span>Register New Supplier Profile</span>
                             </button>
                           </div>
-                        </div>
-                      </>
+                      </div>
                     )}
                   </div>
 
@@ -3324,7 +3382,7 @@ ${poTotals.freight > 0 ? `• Freight / Delivery: *$${poTotals.freight.toFixed(2
               </div>
 
               {/* INLINE QUICK ADD ITEM TO PO */}
-              <div className="relative">
+              <div ref={adHocDropdownRef} className="relative">
                 <div className="flex items-center gap-2">
                   <div className="relative flex-1">
                     <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
@@ -3344,12 +3402,7 @@ ${poTotals.freight > 0 ? `• Freight / Delivery: *$${poTotals.freight.toFixed(2
 
                 {/* Dropdown for Ad-Hoc Items */}
                 {isAdHocDropdownOpen && adHocSearchQuery.trim() && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-10"
-                      onClick={() => setIsAdHocDropdownOpen(false)}
-                    />
-                    <div className="absolute left-0 right-0 top-10 z-20 bg-white rounded-2xl shadow-xl border border-slate-200 max-h-56 overflow-y-auto divide-y divide-slate-100">
+                  <div className="absolute left-0 right-0 top-10 z-20 bg-white rounded-2xl shadow-xl border border-slate-200 max-h-56 overflow-y-auto divide-y divide-slate-100">
                       {inventoryItems
                         .filter((it) => {
                           const q = String(adHocSearchQuery || '').toLowerCase();
@@ -3383,8 +3436,7 @@ ${poTotals.freight > 0 ? `• Freight / Delivery: *$${poTotals.freight.toFixed(2
                             </button>
                           </div>
                         ))}
-                    </div>
-                  </>
+                  </div>
                 )}
               </div>
 
@@ -3656,85 +3708,22 @@ ${poTotals.freight > 0 ? `• Freight / Delivery: *$${poTotals.freight.toFixed(2
                   </div>
                 </div>
               </div>
-            </div>
-
-            {/* Modal Footer Buttons */}
-            <div className="bg-slate-50 px-6 py-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleCopyWhatsAppOrder}
-                  className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
-                >
-                  {copyFeedback ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copyFeedback ? 'Copied to Clipboard!' : 'Copy WhatsApp Order'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportPoCsv}
-                  className="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download CSV</span>
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2.5">
-                {poCustomLines.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleDiscardPoDraft}
-                    className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition cursor-pointer"
-                    title="Clear all line items and discard the auto-saved purchase order draft"
-                  >
-                    Discard Draft
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setIsPoModalOpen(false)}
-                  className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl text-xs font-bold transition cursor-pointer"
-                >
-                  Close
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSendToDirectGrv}
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-indigo-600/20 cursor-pointer"
-                >
-                  <Truck className="w-4 h-4" />
-                  <span>Dispatch to Direct GRV</span>
-                </button>
-              </div>
-            </div>
           </div>
-        </div>
+        </AppModal>
       )}
 
       {/* 2. MULTI-SUPPLIER MANAGEMENT & VENDOR SWITCHER MODAL */}
       {supplierSwitchTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100">
-                  Multi-Supplier Management
-                </span>
-                <h3 className="text-base font-black text-slate-900 mt-1.5">
-                  {getItemName(supplierSwitchTarget.item)}
-                </h3>
-                <p className="text-xs text-slate-500 font-mono">
-                  SKU: {getItemCode(supplierSwitchTarget.item)} &bull; Current: {supplierSwitchTarget.supplierName}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSupplierSwitchTarget(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => setSupplierSwitchTarget(null)}
+          title={getItemName(supplierSwitchTarget.item)}
+          headerMeta="Multi-Supplier Management"
+          subtitle={`SKU: ${getItemCode(supplierSwitchTarget.item)} • Current: ${supplierSwitchTarget.supplierName}`}
+          theme="light"
+          maxWidthClass="max-w-lg"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+        >
 
             <div className="p-3 bg-blue-50/70 border border-blue-200/60 rounded-xl text-xs text-blue-900 leading-relaxed">
               <strong>How Multi-Vendor Sourcing Works:</strong> Products can be sourced from multiple registered vendors. Select an alternative supplier below to re-route this replenishment cycle (e.g. for rapid 1-day delivery when stock is critical), or set a new permanent default vendor.
@@ -3827,8 +3816,7 @@ ${poTotals.freight > 0 ? `• Freight / Delivery: *$${poTotals.freight.toFixed(2
                 Close
               </button>
             </div>
-          </div>
-        </div>
+        </AppModal>
       )}
 
       {/* 3. SUPPLIER REGISTRATION MODAL */}

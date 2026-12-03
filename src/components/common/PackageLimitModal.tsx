@@ -1,5 +1,6 @@
 import React from 'react';
 import { ShieldAlert, Zap, Mail, X, CheckCircle2, ArrowRight } from 'lucide-react';
+import { AppModal } from '../ui/AppModal';
 
 interface PackageLimitModalProps {
   isOpen: boolean;
@@ -40,37 +41,55 @@ export const PackageLimitModal: React.FC<PackageLimitModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg bg-slate-900 border border-amber-500/30 rounded-2xl shadow-2xl overflow-hidden text-white">
-        {/* Amber Glow Accent */}
-        <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500" />
-        
-        {/* Header */}
-        <div className="flex items-start justify-between p-6 pb-4 border-b border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center shrink-0 text-amber-400 shadow-inner">
-              <ShieldAlert className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                Package Limit Reached
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">
-                  {packageName}
-                </span>
-              </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Maximum capacity reached for this tier
-              </p>
-            </div>
-          </div>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      modalId="package_limit_modal"
+      zIndexClass="z-[100]"
+      maxWidthClass="max-w-lg"
+      title="Package Limit Reached"
+      headerMeta={packageName}
+      subtitle="Maximum capacity reached for this tier"
+      headerIcon={
+        <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center shrink-0 text-amber-400 shadow-inner">
+          <ShieldAlert className="w-5 h-5" />
+        </div>
+      }
+      panelClassName="border-amber-500/30"
+      footer={
+        <div className="flex flex-col sm:flex-row items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
+            className="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors"
           >
-            <X className="w-5 h-5" />
+            Cancel
           </button>
+          <button
+            type="button"
+            onClick={handleContactAdmin}
+            className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-700/80 hover:bg-slate-600 text-white text-xs font-semibold border border-slate-600 transition-colors shadow-sm"
+          >
+            <Mail className="w-3.5 h-3.5 text-blue-400" />
+            <span>Contact Administrator</span>
+          </button>
+          {onUpgrade && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onUpgrade();
+              }}
+              className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 text-xs font-bold transition-all shadow-md shadow-amber-500/20"
+            >
+              <Zap className="w-3.5 h-3.5 fill-current" />
+              <span>Upgrade Package</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
+      }
+    >
 
         {/* Content */}
         <div className="p-6 space-y-4">
@@ -124,39 +143,6 @@ export const PackageLimitModal: React.FC<PackageLimitModalProps> = ({
           </div>
         </div>
 
-        {/* Footer Actions */}
-        <div className="flex flex-col sm:flex-row items-center justify-end gap-2.5 p-4 sm:p-6 bg-slate-950/80 border-t border-slate-800">
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleContactAdmin}
-            className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-700/80 hover:bg-slate-600 text-white text-xs font-semibold border border-slate-600 transition-colors shadow-sm"
-          >
-            <Mail className="w-3.5 h-3.5 text-blue-400" />
-            <span>Contact Administrator</span>
-          </button>
-          {onUpgrade && (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onUpgrade();
-              }}
-              className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 text-xs font-bold transition-all shadow-md shadow-amber-500/20"
-            >
-              <Zap className="w-3.5 h-3.5 fill-current" />
-              <span>Upgrade Package</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
+    </AppModal>
   );
 };

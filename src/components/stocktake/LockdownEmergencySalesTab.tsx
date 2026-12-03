@@ -33,6 +33,7 @@ import {
 } from '../../db/roomDatabase';
 import { isStocktakeLeader, isStocktakeAuditor } from '../../services/stocktakeAccessService';
 import { meshSyncService } from '../../services/meshSyncService';
+import { AppModal } from '../ui/AppModal';
 
 interface LockdownEmergencySalesTabProps {
   session: StocktakeSession;
@@ -325,27 +326,20 @@ export const LockdownEmergencySalesTab: React.FC<LockdownEmergencySalesTabProps>
 
       {/* Authorize Emergency Sale Modal */}
       {showSaleModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-400 flex items-center justify-center">
-                  <ShieldAlert className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-white">Supervisor Emergency Sale Authorization</h3>
-                  <p className="text-xs text-slate-400">Lockdown override with automatic inventory verification</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowSaleModal(false)}
-                className="text-slate-400 hover:text-white"
-              >
-                ✕
-              </button>
+        <AppModal
+          isOpen={true}
+          onClose={() => setShowSaleModal(false)}
+          title="Supervisor Emergency Sale Authorization"
+          subtitle="Lockdown override with automatic inventory verification"
+          headerIcon={
+            <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-400 flex items-center justify-center">
+              <ShieldAlert className="w-4 h-4" />
             </div>
-
+          }
+          maxWidthClass="max-w-lg"
+          panelClassName="border-slate-700"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+        >
             <form onSubmit={handleAuthorizeSale} className="space-y-4 text-xs">
               <div>
                 <label className="block text-slate-300 font-semibold mb-1">Select Product *</label>
@@ -479,8 +473,7 @@ export const LockdownEmergencySalesTab: React.FC<LockdownEmergencySalesTabProps>
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </AppModal>
       )}
     </div>
   );

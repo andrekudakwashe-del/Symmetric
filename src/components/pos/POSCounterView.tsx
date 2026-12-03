@@ -6,6 +6,7 @@ import { ManagerPinModal } from '../common/ManagerPinModal';
 import { CartItemGestureRow } from './CartItemGestureRow';
 import { QuickAddProductModal } from './QuickAddProductModal';
 import { POSCashierFloatModal } from '../cashCustody/POSCashierFloatModal';
+import { AppModal } from '../ui/AppModal';
 import {
   Menu,
   UserPlus,
@@ -112,6 +113,27 @@ export const POSCounterView: React.FC<POSCounterViewProps> = ({
   // Top Search Panel in Sales Cart
   const [productSearchQuery, setProductSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const searchContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isSearchFocused) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
+        setIsSearchFocused(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsSearchFocused(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isSearchFocused]);
 
   // Cart lookup map
   const cartMap = useMemo(() => {
@@ -493,7 +515,7 @@ export const POSCounterView: React.FC<POSCounterViewProps> = ({
         </div>
 
         {/* FROZEN SEARCH PANEL IN SALES CART */}
-        <div className="mt-3 relative">
+        <div ref={searchContainerRef} className="mt-3 relative">
           <div className="relative flex items-center">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
@@ -517,11 +539,6 @@ export const POSCounterView: React.FC<POSCounterViewProps> = ({
 
           {/* Quick Product Search Dropdown Overlay */}
           {isSearchFocused && searchResults.length > 0 && (
-            <>
-              <div
-                className="fixed inset-0 z-40"
-                onClick={() => setIsSearchFocused(false)}
-              />
               <div className="absolute left-0 right-0 top-full mt-2 bg-slate-900 border border-purple-500/40 rounded-2xl shadow-2xl z-50 overflow-hidden divide-y divide-slate-800 backdrop-blur-xl animate-fadeIn max-h-80 overflow-y-auto">
                 <div className="p-2 bg-slate-950/90 px-3 text-[10px] uppercase font-bold text-slate-400 flex items-center justify-between">
                   <span>Matching Catalog Products ({searchResults.length})</span>
@@ -619,7 +636,6 @@ export const POSCounterView: React.FC<POSCounterViewProps> = ({
                   );
                 })}
               </div>
-            </>
           )}
         </div>
       </div>
@@ -952,26 +968,42 @@ export const POSCounterView: React.FC<POSCounterViewProps> = ({
       </div>
 
       {/* 7. Line Item Edit Modal with Admin Permission Control */}
-      {editingItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl p-5 space-y-4 text-slate-900 border border-slate-200">
-            {/* Header */}
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <div>
-                <h3 className="text-base font-black text-slate-900">Edit Line Item</h3>
-                <span className="text-xs text-slate-500 font-semibold">
-                  {editingItem.product.category} • {editingItem.product.unit || 'Each'}
-                </span>
-              </div>
+      <AppModal
+        isOpen={!!editingItem}
+        onClose={() => setEditingItem(null)}
+        title="Edit Line Item"
+        subtitle={editingItem ? `${editingItem.product.category} • ${editingItem.product.unit || 'Each'}` : undefined}
+        theme="light"
+        maxWidthClass="max-w-sm"
+        modalId="pos_counter_edit_line_item"
+        footer={
+          editingItem ? (
+            <div className="flex items-center space-x-2 w-full">
               <button
                 type="button"
-                onClick={() => setEditingItem(null)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-700"
+                onClick={() => {
+                  onRemoveItem(editingItem.product.id);
+                  setEditingItem(null);
+                }}
+                className="py-2.5 px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-xs flex items-center space-x-1"
               >
-                <X className="w-5 h-5" />
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Remove</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleSaveEdit}
+                className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-md transition active:scale-[0.99]"
+              >
+                Apply Changes
               </button>
             </div>
-
+          ) : undefined
+        }
+      >
+        {editingItem && (
+          <div className="space-y-4">
             {/* Product Title */}
             <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200/80">
               <div className="text-sm font-black text-slate-900 leading-snug">
@@ -1085,32 +1117,9 @@ export const POSCounterView: React.FC<POSCounterViewProps> = ({
                 <span>Switch to Weight Factor / Price Calculator</span>
               </button>
             </div>
-
-            {/* Modal Actions */}
-            <div className="flex items-center space-x-2 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => {
-                  onRemoveItem(editingItem.product.id);
-                  setEditingItem(null);
-                }}
-                className="py-2.5 px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-xs flex items-center space-x-1"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Remove</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleSaveEdit}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-md transition active:scale-[0.99]"
-              >
-                Apply Changes
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </AppModal>
 
       {/* Fractional / Weight Factor Modal from Counter */}
       {fractionalModalItem && (
@@ -1140,19 +1149,51 @@ export const POSCounterView: React.FC<POSCounterViewProps> = ({
       )}
 
       {/* 8. Admin Authorization PIN Prompt Modal */}
-      {adminPinPromptOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-fadeIn">
-          <div className="bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl p-5 space-y-4 text-slate-900 border border-slate-200">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <div className="flex items-center space-x-2">
-                <div className="w-8 h-8 rounded-xl bg-[#6A4DFF] text-white flex items-center justify-center">
-                  <Lock className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-black text-slate-900">Admin Authorization</h3>
-                  <p className="text-[11px] text-slate-500 font-medium">Enter Admin PIN to unlock restricted function</p>
-                </div>
-              </div>
+      <AppModal
+        isOpen={adminPinPromptOpen}
+        onClose={() => {
+          setAdminPinPromptOpen(false);
+          setAdminPinInput('');
+          setAdminPinError(null);
+        }}
+        title="Admin Authorization"
+        subtitle="Enter Admin PIN to unlock restricted function"
+        headerIcon={
+          <div className="w-8 h-8 rounded-xl bg-[#6A4DFF] text-white flex items-center justify-center">
+            <Lock className="w-4 h-4" />
+          </div>
+        }
+        theme="light"
+        maxWidthClass="max-w-sm"
+        zIndexClass="z-[60]"
+        modalId="pos_counter_admin_pin"
+      >
+        <div className="space-y-4">
+          {adminPinError && (
+            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center space-x-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{adminPinError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleVerifyAdminPin} className="space-y-3.5">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Admin 4-Digit PIN
+              </label>
+              <input
+                type="password"
+                maxLength={4}
+                autoFocus
+                required
+                value={adminPinInput}
+                onChange={(e) => setAdminPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="••••"
+                className="w-full bg-slate-50 border border-slate-300 rounded-xl py-3 px-3 text-center text-xl font-mono-num font-black text-slate-950 focus:outline-none focus:border-[#6A4DFF] focus:bg-white"
+              />
+            </div>
+
+            <div className="flex items-center space-x-2">
               <button
                 type="button"
                 onClick={() => {
@@ -1160,258 +1201,200 @@ export const POSCounterView: React.FC<POSCounterViewProps> = ({
                   setAdminPinInput('');
                   setAdminPinError(null);
                 }}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-700"
+                className="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs"
               >
-                <X className="w-5 h-5" />
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#6A4DFF] to-[#FF8A00] hover:opacity-95 text-white font-black text-xs shadow-md flex items-center justify-center space-x-1"
+              >
+                <Unlock className="w-3.5 h-3.5" />
+                <span>Authorize Override</span>
               </button>
             </div>
-
-            {adminPinError && (
-              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center space-x-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{adminPinError}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleVerifyAdminPin} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Admin 4-Digit PIN
-                </label>
-                <input
-                  type="password"
-                  maxLength={4}
-                  autoFocus
-                  required
-                  value={adminPinInput}
-                  onChange={(e) => setAdminPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                  placeholder="••••"
-                  className="w-full bg-slate-50 border border-slate-300 rounded-xl py-3 px-3 text-center text-xl font-mono-num font-black text-slate-950 focus:outline-none focus:border-[#6A4DFF] focus:bg-white"
-                />
-              </div>
-
-              <div className="flex items-center space-x-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAdminPinPromptOpen(false);
-                    setAdminPinInput('');
-                    setAdminPinError(null);
-                  }}
-                  className="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#6A4DFF] to-[#FF8A00] hover:opacity-95 text-white font-black text-xs shadow-md flex items-center justify-center space-x-1"
-                >
-                  <Unlock className="w-3.5 h-3.5" />
-                  <span>Authorize Override</span>
-                </button>
-              </div>
-            </form>
-          </div>
+          </form>
         </div>
-      )}
+      </AppModal>
 
       {/* 9. Overall Discount Modal */}
-      {showDiscountModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl p-5 space-y-4 text-slate-900 border border-slate-200">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="text-base font-black text-slate-900">Add Cart Discount</h3>
-              <button
-                type="button"
-                onClick={() => setShowDiscountModal(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      <AppModal
+        isOpen={showDiscountModal}
+        onClose={() => setShowDiscountModal(false)}
+        title="Add Cart Discount"
+        theme="light"
+        maxWidthClass="max-w-sm"
+        modalId="pos_counter_discount"
+        footer={
+          <div className="flex items-center space-x-2 w-full">
+            <button
+              type="button"
+              onClick={() => {
+                onApplyDiscount('fixed', '0');
+                setTempDiscountVal('0');
+                setShowDiscountModal(false);
+              }}
+              className="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs"
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              onClick={handleApplyDiscountWithSecurity}
+              className="flex-1 py-2.5 px-4 rounded-xl bg-[#6A4DFF] hover:bg-[#583be0] text-white font-black text-xs shadow-md"
+            >
+              Apply Discount
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setTempDiscountType('fixed')}
+              className={`py-2 px-3 rounded-xl text-xs font-black transition border ${
+                tempDiscountType === 'fixed'
+                  ? 'bg-[#6A4DFF] text-white border-purple-500 shadow-sm'
+                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              Fixed Amount ($)
+            </button>
+            <button
+              type="button"
+              onClick={() => setTempDiscountType('percent')}
+              className={`py-2 px-3 rounded-xl text-xs font-black transition border ${
+                tempDiscountType === 'percent'
+                  ? 'bg-[#6A4DFF] text-white border-purple-500 shadow-sm'
+                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              Percentage (%)
+            </button>
+          </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setTempDiscountType('fixed')}
-                className={`py-2 px-3 rounded-xl text-xs font-black transition border ${
-                  tempDiscountType === 'fixed'
-                    ? 'bg-[#6A4DFF] text-white border-purple-500 shadow-sm'
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                Fixed Amount ($)
-              </button>
-              <button
-                type="button"
-                onClick={() => setTempDiscountType('percent')}
-                className={`py-2 px-3 rounded-xl text-xs font-black transition border ${
-                  tempDiscountType === 'percent'
-                    ? 'bg-[#6A4DFF] text-white border-purple-500 shadow-sm'
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                Percentage (%)
-              </button>
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-bold text-slate-700">
+                {tempDiscountType === 'fixed' ? 'Discount Value ($)' : 'Discount Rate (%)'}
+              </label>
+              <span className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded font-bold">
+                &gt; 5% requires Manager PIN
+              </span>
             </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-bold text-slate-700">
-                  {tempDiscountType === 'fixed' ? 'Discount Value ($)' : 'Discount Rate (%)'}
-                </label>
-                <span className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded font-bold">
-                  &gt; 5% requires Manager PIN
-                </span>
-              </div>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                autoFocus
-                value={tempDiscountVal}
-                onChange={(e) => setTempDiscountVal(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl py-2.5 px-3 text-lg font-mono-num font-black text-slate-950 focus:outline-none focus:border-[#6A4DFF] focus:bg-white"
-              />
-            </div>
-
-            <div className="flex items-center space-x-2 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  onApplyDiscount('fixed', '0');
-                  setTempDiscountVal('0');
-                  setShowDiscountModal(false);
-                }}
-                className="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs"
-              >
-                Clear
-              </button>
-              <button
-                type="button"
-                onClick={handleApplyDiscountWithSecurity}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-[#6A4DFF] hover:bg-[#583be0] text-white font-black text-xs shadow-md"
-              >
-                Apply Discount
-              </button>
-            </div>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              autoFocus
+              value={tempDiscountVal}
+              onChange={(e) => setTempDiscountVal(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-300 rounded-xl py-2.5 px-3 text-lg font-mono-num font-black text-slate-950 focus:outline-none focus:border-[#6A4DFF] focus:bg-white"
+            />
           </div>
         </div>
-      )}
+      </AppModal>
 
       {/* 10. Tax Modal */}
-      {showTaxModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl p-5 space-y-4 text-slate-900 border border-slate-200">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="text-base font-black text-slate-900">Add Tax Amount</h3>
-              <button
-                type="button"
-                onClick={() => setShowTaxModal(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Sales Tax Amount ($)
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                autoFocus
-                value={customTaxVal}
-                onChange={(e) => setCustomTaxVal(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl py-2.5 px-3 text-lg font-mono-num font-black text-slate-950 focus:outline-none focus:border-blue-500 focus:bg-white"
-              />
-            </div>
-
-            <div className="flex items-center space-x-2 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setCustomTaxVal('0');
-                  if (onApplyTax) onApplyTax(0);
-                  setShowTaxModal(false);
-                }}
-                className="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs"
-              >
-                Clear
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (onApplyTax) onApplyTax(parseFloat(customTaxVal) || 0);
-                  setShowTaxModal(false);
-                }}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs shadow-md"
-              >
-                Apply Tax
-              </button>
-            </div>
+      <AppModal
+        isOpen={showTaxModal}
+        onClose={() => setShowTaxModal(false)}
+        title="Add Tax Amount"
+        theme="light"
+        maxWidthClass="max-w-sm"
+        modalId="pos_counter_tax"
+        footer={
+          <div className="flex items-center space-x-2 w-full">
+            <button
+              type="button"
+              onClick={() => {
+                setCustomTaxVal('0');
+                if (onApplyTax) onApplyTax(0);
+                setShowTaxModal(false);
+              }}
+              className="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs"
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (onApplyTax) onApplyTax(parseFloat(customTaxVal) || 0);
+                setShowTaxModal(false);
+              }}
+              className="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs shadow-md"
+            >
+              Apply Tax
+            </button>
           </div>
+        }
+      >
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-1">
+            Sales Tax Amount ($)
+          </label>
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            autoFocus
+            value={customTaxVal}
+            onChange={(e) => setCustomTaxVal(e.target.value)}
+            className="w-full bg-slate-50 border border-slate-300 rounded-xl py-2.5 px-3 text-lg font-mono-num font-black text-slate-950 focus:outline-none focus:border-blue-500 focus:bg-white"
+          />
         </div>
-      )}
+      </AppModal>
 
       {/* 11. Other Charges Modal */}
-      {showChargesModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl p-5 space-y-4 text-slate-900 border border-slate-200">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="text-base font-black text-slate-900">Add Other Fees / Delivery</h3>
-              <button
-                type="button"
-                onClick={() => setShowChargesModal(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Other Charges Amount ($)
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                autoFocus
-                value={customChargeVal}
-                onChange={(e) => setCustomChargeVal(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl py-2.5 px-3 text-lg font-mono-num font-black text-slate-950 focus:outline-none focus:border-amber-500 focus:bg-white"
-              />
-            </div>
-
-            <div className="flex items-center space-x-2 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setCustomChargeVal('0');
-                  if (onApplyOtherCharges) onApplyOtherCharges(0);
-                  setShowChargesModal(false);
-                }}
-                className="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs"
-              >
-                Clear
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (onApplyOtherCharges) onApplyOtherCharges(parseFloat(customChargeVal) || 0);
-                  setShowChargesModal(false);
-                }}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black text-xs shadow-md"
-              >
-                Apply Fee
-              </button>
-            </div>
+      <AppModal
+        isOpen={showChargesModal}
+        onClose={() => setShowChargesModal(false)}
+        title="Add Other Fees / Delivery"
+        theme="light"
+        maxWidthClass="max-w-sm"
+        modalId="pos_counter_other_charges"
+        footer={
+          <div className="flex items-center space-x-2 w-full">
+            <button
+              type="button"
+              onClick={() => {
+                setCustomChargeVal('0');
+                if (onApplyOtherCharges) onApplyOtherCharges(0);
+                setShowChargesModal(false);
+              }}
+              className="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs"
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (onApplyOtherCharges) onApplyOtherCharges(parseFloat(customChargeVal) || 0);
+                setShowChargesModal(false);
+              }}
+              className="flex-1 py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black text-xs shadow-md"
+            >
+              Apply Fee
+            </button>
           </div>
+        }
+      >
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-1">
+            Other Charges Amount ($)
+          </label>
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            autoFocus
+            value={customChargeVal}
+            onChange={(e) => setCustomChargeVal(e.target.value)}
+            className="w-full bg-slate-50 border border-slate-300 rounded-xl py-2.5 px-3 text-lg font-mono-num font-black text-slate-950 focus:outline-none focus:border-amber-500 focus:bg-white"
+          />
         </div>
-      )}
+      </AppModal>
 
       {/* 12. Manager PIN Security Authorization Modal (Refunds, Voids, Discounts > 5%) */}
       {managerPinModalConfig && (
@@ -1429,26 +1412,22 @@ export const POSCounterView: React.FC<POSCounterViewProps> = ({
       )}
 
       {/* 13. Gesture 2-Second Hold: "Remove Item?" Confirmation Dialog */}
-      {itemToRemoveDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl p-5 space-y-4 text-slate-900 border border-slate-200">
-            <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
-                <Trash2 className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-black text-slate-900">Remove Item?</h3>
-                <p className="text-xs text-slate-500">
-                  Are you sure you want to remove this item from the cart?
-                </p>
-              </div>
-            </div>
-
-            <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-xs font-bold text-slate-800">
-              {itemToRemoveDialog.product.name}
-            </div>
-
-            <div className="flex items-center space-x-2 pt-2">
+      <AppModal
+        isOpen={!!itemToRemoveDialog}
+        onClose={() => setItemToRemoveDialog(null)}
+        title="Remove Item?"
+        subtitle="Are you sure you want to remove this item from the cart?"
+        headerIcon={
+          <div className="w-9 h-9 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+            <Trash2 className="w-5 h-5" />
+          </div>
+        }
+        theme="light"
+        maxWidthClass="max-w-sm"
+        modalId="pos_counter_remove_item"
+        footer={
+          itemToRemoveDialog ? (
+            <div className="flex items-center space-x-2 w-full">
               <button
                 type="button"
                 onClick={() => setItemToRemoveDialog(null)}
@@ -1467,9 +1446,15 @@ export const POSCounterView: React.FC<POSCounterViewProps> = ({
                 Remove
               </button>
             </div>
+          ) : undefined
+        }
+      >
+        {itemToRemoveDialog && (
+          <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-xs font-bold text-slate-800">
+            {itemToRemoveDialog.product.name}
           </div>
-        </div>
-      )}
+        )}
+      </AppModal>
 
       {/* 14. Quick Add Product Modal from Counter */}
       <QuickAddProductModal

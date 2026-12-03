@@ -38,6 +38,7 @@ import {
   ShieldCheck,
   CheckCircle,
 } from 'lucide-react';
+import { AppModal } from '../ui/AppModal';
 import {
   InventoryItem,
   PackagingVariant,
@@ -3755,75 +3756,120 @@ export const GoodsReceivedView: React.FC<GoodsReceivedViewProps> = ({
       {/* MODAL 4: PRINTABLE OFFICIAL GOODS RECEIVED VOUCHER WITH FULL NAVIGATION */}
       {/* ========================================================================= */}
       {viewingVoucher && (
-        <div
-          id="modal-view-voucher-printable"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto"
-        >
-          <div className="bg-white text-slate-900 rounded-2xl w-full max-w-5xl lg:max-w-6xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 my-8 flex flex-col">
-            {/* Top Action & Navigation Bar */}
-            <div className="p-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 no-print border-b border-slate-800">
-              <div className="flex items-center gap-2">
-                <Receipt className="w-5 h-5 text-emerald-400" />
-                <div>
-                  <span className="font-bold text-sm block">Goods Received Voucher (GRN)</span>
-                  <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono">
-                    <span>{viewingVoucher.voucherId} • {viewingVoucher.invoiceNo}</span>
-                    <SyncStatusDot
-                      isSynced={(viewingVoucher as any).synced}
-                      syncStatus={(viewingVoucher as any).syncStatus}
-                      timestamp={viewingVoucher.date}
-                      invoiceId={viewingVoucher.voucherId}
-                      invoiceType="grv"
-                      onRetry={async () => {
-                        await retrySyncInvoice(viewingVoucher.voucherId, 'grv');
-                        setInvoicesList(getSupplierInvoiceVouchers());
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Top Quick Action Buttons */}
-              <div className="flex items-center gap-2">
-                {viewingVoucher.paymentStatus !== 'PAID' && !viewingVoucher.paidVoucherId && (
+        <AppModal
+          isOpen={true}
+          onClose={() => setViewingVoucher(null)}
+          title="Goods Received Voucher (GRN)"
+          headerMeta={`${viewingVoucher.voucherId} • ${viewingVoucher.invoiceNo}`}
+          headerIcon={<Receipt className="w-5 h-5 text-emerald-400" />}
+          theme="light"
+          maxWidthClass="max-w-5xl lg:max-w-6xl"
+          headerClassName="no-print bg-slate-900 border-slate-800 text-white"
+          footerClassName="no-print bg-slate-100 border-slate-300"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-6 sm:p-8 space-y-6 print:p-0"
+          headerActions={
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
+              <SyncStatusDot
+                isSynced={(viewingVoucher as any).synced}
+                syncStatus={(viewingVoucher as any).syncStatus}
+                timestamp={viewingVoucher.date}
+                invoiceId={viewingVoucher.voucherId}
+                invoiceType="grv"
+                onRetry={async () => {
+                  await retrySyncInvoice(viewingVoucher.voucherId, 'grv');
+                  setInvoicesList(getSupplierInvoiceVouchers());
+                }}
+              />
+              {viewingVoucher.paymentStatus !== 'PAID' && !viewingVoucher.paidVoucherId && (
+                <button
+                  type="button"
+                  onClick={() => handleOpenPayFromSafeModal(viewingVoucher)}
+                  className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow cursor-pointer active:scale-95"
+                >
+                  <Zap className="w-4 h-4" />
+                  <span className="hidden md:inline">Pay Supplier from Safe (${viewingVoucher.totalInvoiceAmount.toFixed(2)})</span>
+                  <span className="md:hidden">Pay Safe</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow cursor-pointer"
+              >
+                <Printer className="w-4 h-4" />
+                <span className="hidden sm:inline">Print Official Voucher</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleStartNewInvoice}
+                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span className="hidden sm:inline">Receive New Invoice</span>
+              </button>
+            </div>
+          }
+          footer={
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 flex-wrap">
+                {onGoToHome && (
                   <button
                     type="button"
-                    onClick={() => handleOpenPayFromSafeModal(viewingVoucher)}
-                    className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow cursor-pointer active:scale-95"
+                    onClick={() => {
+                      setViewingVoucher(null);
+                      onGoToHome();
+                    }}
+                    className="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <Zap className="w-4 h-4" />
-                    Pay Supplier from Safe (${viewingVoucher.totalInvoiceAmount.toFixed(2)})
+                    <Home className="w-3.5 h-3.5" />
+                    Home Page
                   </button>
                 )}
                 <button
                   type="button"
-                  onClick={() => window.print()}
-                  className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow"
+                  onClick={() => {
+                    setViewingVoucher(null);
+                    setActiveTab('invoice_history');
+                  }}
+                  className="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <Printer className="w-4 h-4" />
-                  Print Official Voucher
+                  <Boxes className="w-3.5 h-3.5" />
+                  All Invoices History
                 </button>
                 <button
                   type="button"
+                  onClick={() => {
+                    setViewingVoucher(null);
+                    setActiveTab('daily_report');
+                  }}
+                  className="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-teal-700" />
+                  Daily Receiving Report
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
                   onClick={handleStartNewInvoice}
-                  className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow"
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
-                  Receive New Invoice
+                  + Receive New Invoice
                 </button>
                 <button
                   type="button"
                   onClick={() => setViewingVoucher(null)}
-                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
-                  title="Close preview"
+                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  <X className="w-5 h-5" />
+                  Exit Preview
                 </button>
               </div>
             </div>
-
-            {/* Printable Document Paper */}
-            <div className="p-8 space-y-6 print:p-0 overflow-y-auto max-h-[65vh]">
+          }
+        >
+          <div id="modal-view-voucher-printable" className="space-y-6">
               {/* Header */}
               <div className="border-b-2 border-slate-900 pb-4 flex items-start justify-between">
                 <div>
@@ -4078,92 +4124,29 @@ export const GoodsReceivedView: React.FC<GoodsReceivedViewProps> = ({
                   </p>
                 </div>
               </div>
-            </div>
-
-            {/* Bottom Comprehensive Navigation Bar */}
-            <div className="p-4 bg-slate-100 border-t border-slate-300 flex flex-wrap items-center justify-between gap-3 no-print">
-              <div className="flex items-center gap-2">
-                {onGoToHome && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setViewingVoucher(null);
-                      onGoToHome();
-                    }}
-                    className="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-                  >
-                    <Home className="w-3.5 h-3.5" />
-                    Home Page
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setViewingVoucher(null);
-                    setActiveTab('invoice_history');
-                  }}
-                  className="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-                >
-                  <Boxes className="w-3.5 h-3.5" />
-                  All Invoices History
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setViewingVoucher(null);
-                    setActiveTab('daily_report');
-                  }}
-                  className="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-teal-700" />
-                  Daily Receiving Report
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleStartNewInvoice}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow"
-                >
-                  <Plus className="w-4 h-4" />
-                  + Receive New Invoice
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewingVoucher(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition-colors"
-                >
-                  Exit Preview
-                </button>
-              </div>
-            </div>
           </div>
-        </div>
+        </AppModal>
       )}
 
       {/* MODAL: Pay Supplier from Safe (Dual-Control) */}
       {paySafeVoucher && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-8 h-8 rounded-xl bg-emerald-600/20 text-emerald-400 flex items-center justify-center border border-emerald-500/30">
-                  <Zap className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white">Safe Payout: Supplier Payment</h3>
-                  <p className="text-[10px] text-slate-400">Dual-Control Safe Payout to Supplier</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPaySafeVoucher(null)}
-                className="p-1.5 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
+        <AppModal
+          isOpen={true}
+          onClose={() => {
+            if (!isProcessingPayment) setPaySafeVoucher(null);
+          }}
+          closeOnBackdrop={!isProcessingPayment}
+          title="Safe Payout: Supplier Payment"
+          subtitle="Dual-Control Safe Payout to Supplier"
+          headerIcon={
+            <div className="w-8 h-8 rounded-xl bg-emerald-600/20 text-emerald-400 flex items-center justify-center border border-emerald-500/30">
+              <Zap className="w-4 h-4" />
             </div>
+          }
+          maxWidthClass="max-w-md"
+          zIndexClass="z-[60]"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+        >
 
             {/* Voucher Details Card */}
             <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-2 text-xs">
@@ -4258,8 +4241,7 @@ export const GoodsReceivedView: React.FC<GoodsReceivedViewProps> = ({
                 </div>
               );
             })()}
-          </div>
-        </div>
+        </AppModal>
       )}
       <PurchaseOrderPickerModal
         isOpen={isPoPickerOpen}

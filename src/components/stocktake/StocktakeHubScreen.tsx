@@ -37,6 +37,7 @@ import {
   ClipboardCheck,
 } from 'lucide-react';
 import { StocktakeSession, StocktakeCountType, Salesperson, TemporaryCasualAccount } from '../../types';
+import { AppModal } from '../ui/AppModal';
 import {
   getStocktakeSessions,
   createStocktakeSession,
@@ -1605,26 +1606,21 @@ export const StocktakeHubScreen: React.FC<StocktakeHubScreenProps> = ({ currentU
 
       {/* New Session Modal */}
       {showNewModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center">
-                  <FileEdit className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-white">Create Draft Stocktake Session</h3>
-                  <p className="text-[11px] text-slate-400">
-                    Syncs across all devices immediately • Activate when ready for counters to begin
-                  </p>
-                </div>
-              </div>
-              <button onClick={() => setShowNewModal(false)} className="text-slate-400 hover:text-white">
-                ✕
-              </button>
+        <AppModal
+          isOpen={true}
+          onClose={() => setShowNewModal(false)}
+          title="Create Draft Stocktake Session"
+          subtitle="Syncs across all devices immediately • Activate when ready for counters to begin"
+          headerIcon={
+            <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center">
+              <FileEdit className="w-4 h-4" />
             </div>
-
-            <form onSubmit={handleCreateSession} className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
+          }
+          maxWidthClass="max-w-xl"
+          panelClassName="border-slate-700"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6"
+        >
+            <form onSubmit={handleCreateSession} className="space-y-4 text-xs">
               {/* Count Type Selector (Filtered by Role Governance) */}
               <div>
                 <label className="block text-slate-300 font-semibold mb-1.5">
@@ -2086,23 +2082,29 @@ export const StocktakeHubScreen: React.FC<StocktakeHubScreenProps> = ({ currentU
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </AppModal>
       )}
 
       {/* Casual Worker Fast Login Modal */}
       {showCasualPinModal && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-amber-600/40 rounded-2xl max-w-sm w-full p-6 shadow-2xl text-slate-100 animate-in fade-in zoom-in-95">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
-                <KeyRound className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="font-bold text-base text-white">Casual Worker Terminal Login</h3>
-                <p className="text-xs text-slate-400">Enter your assigned 4-digit stocktake PIN</p>
-              </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => {
+            setShowCasualPinModal(false);
+            setCasualPinInput('');
+            setCasualAuthError(null);
+          }}
+          title="Casual Worker Terminal Login"
+          subtitle="Enter your assigned 4-digit stocktake PIN"
+          headerIcon={
+            <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+              <KeyRound className="w-5 h-5" />
             </div>
+          }
+          maxWidthClass="max-w-sm"
+          panelClassName="border-amber-600/40"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 text-slate-100"
+        >
 
             <form onSubmit={handleCasualPinSubmit} className="space-y-4">
               {branchActiveCasuals.length > 0 && (
@@ -2215,8 +2217,7 @@ export const StocktakeHubScreen: React.FC<StocktakeHubScreenProps> = ({ currentU
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </AppModal>
       )}
       {/* Branch Persistent Floor Segments Map Modal */}
       {showBranchSegmentsModal && (

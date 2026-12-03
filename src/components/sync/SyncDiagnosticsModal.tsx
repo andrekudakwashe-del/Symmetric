@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  X,
   RefreshCw,
   AlertCircle,
   CheckCircle2,
@@ -32,6 +31,7 @@ import {
   getCurrentBranch,
   getBranches,
 } from '../../db/roomDatabase';
+import { AppModal } from '../ui/AppModal';
 
 interface SyncDiagnosticsModalProps {
   isOpen: boolean;
@@ -220,33 +220,47 @@ export const SyncDiagnosticsModal: React.FC<SyncDiagnosticsModalProps> = ({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn">
-      <div className="bg-slate-900 border border-slate-700/80 rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden text-slate-100">
-        {/* Header */}
-        <div className="px-5 py-4 bg-gradient-to-r from-slate-900 via-indigo-950/40 to-slate-900 border-b border-slate-800 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center text-indigo-400">
-              <Server className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold flex items-center gap-2">
-                <span>Sync Engine Diagnostics</span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-mono border border-indigo-500/30">
-                  Stage 2
-                </span>
-              </h2>
-              <p className="text-xs text-slate-400">
-                Persistent IndexedDB queue, delta replication & tenant context health
-              </p>
-            </div>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Sync Engine Diagnostics"
+      headerMeta="Stage 2"
+      subtitle="Persistent IndexedDB queue, delta replication & tenant context health"
+      maxWidthClass="max-w-4xl"
+      modalId="sync_diagnostics_modal"
+      headerClassName="bg-gradient-to-r from-slate-900 via-indigo-950/40 to-slate-900 border-slate-800 text-white"
+      panelClassName="border-slate-700/80 text-slate-100"
+      bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
+      headerIcon={
+        <div className="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center text-indigo-400">
+          <Server className="w-5 h-5" />
+        </div>
+      }
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+          <div>
+            Background Worker:{' '}
+            <span className="text-emerald-400 font-semibold">
+              Active (30s queue / 60s delta &amp; tenant)
+            </span>
+            <span className="mx-2 text-slate-600">•</span>
+            <span>
+              Multi-Tab Lock:{' '}
+              <strong className="text-indigo-300">
+                {stats.webLocksActive ? 'Web Locks API' : 'Lease Fallback'}
+              </strong>
+            </span>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition"
+            className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-medium transition"
           >
-            <X className="w-5 h-5" />
+            Close
           </button>
         </div>
+      }
+    >
 
         {/* Action message banner */}
         {actionMessage && (
@@ -563,29 +577,6 @@ export const SyncDiagnosticsModal: React.FC<SyncDiagnosticsModalProps> = ({
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="px-5 py-3 bg-slate-900 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-          <div>
-            Background Worker:{' '}
-            <span className="text-emerald-400 font-semibold">
-              Active (30s queue / 60s delta &amp; tenant)
-            </span>
-            <span className="mx-2 text-slate-600">•</span>
-            <span>
-              Multi-Tab Lock:{' '}
-              <strong className="text-indigo-300">
-                {stats.webLocksActive ? 'Web Locks API' : 'Lease Fallback'}
-              </strong>
-            </span>
-          </div>
-          <button
-            onClick={onClose}
-            className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-medium transition"
-          >
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
+    </AppModal>
   );
 };

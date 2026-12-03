@@ -44,6 +44,7 @@ const LocalHubSettingsModal = lazyWithRetry(
 import { persistentSyncEngine, SyncQueueStats } from '../../services/persistentSyncEngine';
 import { getCurrentCompany } from '../../db/roomDatabase';
 import { getTenantBackendConfig, getBackendAdapter } from '../../services/backendAdapter/adapterRegistry';
+import { AppModal } from '../ui/AppModal';
 
 interface TopHeaderProps {
   currentUser: Salesperson | null;
@@ -136,18 +137,24 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     };
   }, []);
 
-  // Close profile dropdown on outside click
+  // Close profile dropdown on outside click or Escape
   useEffect(() => {
+    if (!isProfileOpen) return;
     const handleClickOutside = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setIsProfileOpen(false);
       }
     };
-    if (isProfileOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsProfileOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
     };
   }, [isProfileOpen]);
 
@@ -711,46 +718,49 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
       {/* Logout Confirmation Modal */}
       {showLogoutConfirm && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
-          <div className="bg-slate-900 border border-rose-500/40 rounded-3xl p-5 sm:p-6 max-w-sm w-full shadow-2xl space-y-4">
-            <div className="flex items-center space-x-3">
-              <div className="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-500/30 text-rose-400 flex items-center justify-center shrink-0">
-                <LogOut className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-base font-black text-white">Confirm Log Out</h3>
-                <p className="text-xs text-slate-400">
-                  Are you sure you want to end session for{' '}
-                  <strong className="text-white">{currentUser?.name}</strong>?
-                </p>
-              </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => setShowLogoutConfirm(false)}
+          title="Confirm Log Out"
+          subtitle={`End active session for ${currentUser?.name || 'current staff'}?`}
+          headerIcon={
+            <div className="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/30 text-rose-400 flex items-center justify-center shrink-0">
+              <LogOut className="w-5 h-5" />
             </div>
+          }
+          maxWidthClass="max-w-sm"
+          panelClassName="border-rose-500/40"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 space-y-4"
+        >
+          <p className="text-xs text-slate-400">
+            Are you sure you want to end session for{' '}
+            <strong className="text-white">{currentUser?.name}</strong>?
+          </p>
 
-            <div className="bg-slate-950/60 p-3 rounded-2xl border border-slate-800 text-xs text-slate-300">
-              <p className="text-emerald-400 font-semibold flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5" /> All local entries are safely saved in Room DB.
-              </p>
-            </div>
-
-            <div className="flex items-center space-x-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowLogoutConfirm(false)}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                id="btn-confirm-logout-action"
-                onClick={handleConfirmLogout}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-black text-xs transition shadow-lg shadow-rose-950/60 active:scale-95"
-              >
-                Yes, Log Out
-              </button>
-            </div>
+          <div className="bg-slate-950/60 p-3 rounded-2xl border border-slate-800 text-xs text-slate-300">
+            <p className="text-emerald-400 font-semibold flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5" /> All local entries are safely saved in Room DB.
+            </p>
           </div>
-        </div>
+
+          <div className="flex items-center space-x-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => setShowLogoutConfirm(false)}
+              className="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              id="btn-confirm-logout-action"
+              onClick={handleConfirmLogout}
+              className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-black text-xs transition shadow-lg shadow-rose-950/60 active:scale-95"
+            >
+              Yes, Log Out
+            </button>
+          </div>
+        </AppModal>
       )}
 
       {/* Share / Connect Other Devices Modal */}

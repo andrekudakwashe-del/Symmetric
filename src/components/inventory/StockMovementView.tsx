@@ -43,6 +43,7 @@ const resolveEffectiveUnitCost = (item: Partial<InventoryItem>): number =>
   resolveItemValuationUnitCost(item);
 const roundUnits = roundStockUnits;
 import { ManagerPinModal } from '../common/ManagerPinModal';
+import { AppModal } from '../ui/AppModal';
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -1448,32 +1449,24 @@ export const StockMovementView: React.FC<StockMovementViewProps> = ({
 
       {/* CREATE / PREPARE STOCK ADJUSTMENT MODAL */}
       {showAdjustModal && (
-        <div className="fixed inset-0 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 z-50 overflow-y-auto">
-          <div className="bg-white rounded-3xl p-5 sm:p-6 max-w-xl w-full shadow-2xl border border-slate-200 space-y-4 my-auto max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2.5">
-                <Sliders className="w-5 h-5 text-indigo-600" />
-                <div>
-                  <h3 className="font-bold text-slate-900 text-base sm:text-lg">
-                    {isOwner
-                      ? 'Record Manual Stock Adjustment'
-                      : 'Prepare Adjustment for Owner Approval'}
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    {isOwner
-                      ? 'Requires Owner PIN confirmation to post immediately, or submit to pending queue.'
-                      : 'Live stock will NOT change until an Owner approves this request with PIN.'}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAdjustModal(false)}
-                className="text-slate-400 hover:text-slate-700 p-1 rounded-xl"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => setShowAdjustModal(false)}
+          title={
+            isOwner
+              ? 'Record Manual Stock Adjustment'
+              : 'Prepare Adjustment for Owner Approval'
+          }
+          subtitle={
+            isOwner
+              ? 'Requires Owner PIN confirmation to post immediately, or submit to pending queue.'
+              : 'Live stock will NOT change until an Owner approves this request with PIN.'
+          }
+          headerIcon={<Sliders className="w-5 h-5 text-indigo-600" />}
+          theme="light"
+          maxWidthClass="max-w-xl"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+        >
 
             <form onSubmit={handleSubmitPending} className="space-y-4">
               {/* Product Search & Select */}
@@ -1821,127 +1814,124 @@ export const StockMovementView: React.FC<StockMovementViewProps> = ({
                 )}
               </div>
             </form>
-          </div>
-        </div>
+        </AppModal>
       )}
 
       {/* REJECT REASON MODAL */}
       {rejectTarget && (
-        <div className="fixed inset-0 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 space-y-4">
-            <h3 className="font-bold text-slate-900 text-base">
-              Reject Adjustment {rejectTarget.id}
-            </h3>
-            <p className="text-xs text-slate-600">
-              Live stock for <strong>{rejectTarget.itemName}</strong> will remain untouched. Enter
-              a rejection reason (min 5 characters), then confirm with your Owner PIN.
-            </p>
-            <textarea
-              rows={3}
-              value={rejectReasonInput}
-              onChange={(e) => setRejectReasonInput(e.target.value)}
-              placeholder="e.g. Recount shelf with manager before writing off stock..."
-              className="w-full p-3 border border-slate-300 rounded-xl text-xs font-semibold text-slate-950"
-            />
-            <div className="flex items-center gap-2 justify-end">
-              <button
-                type="button"
-                onClick={() => setRejectTarget(null)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={rejectReasonInput.trim().length < 5}
-                onClick={() =>
-                  setPinFlow({
-                    kind: 'REJECT',
-                    adjustment: rejectTarget,
-                    rejectionReason: rejectReasonInput.trim(),
-                  })
-                }
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50"
-              >
-                Continue to Owner PIN
-              </button>
-            </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => setRejectTarget(null)}
+          title={`Reject Adjustment ${rejectTarget.id}`}
+          theme="light"
+          maxWidthClass="max-w-md"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+        >
+          <p className="text-xs text-slate-600">
+            Live stock for <strong>{rejectTarget.itemName}</strong> will remain untouched. Enter
+            a rejection reason (min 5 characters), then confirm with your Owner PIN.
+          </p>
+          <textarea
+            rows={3}
+            value={rejectReasonInput}
+            onChange={(e) => setRejectReasonInput(e.target.value)}
+            placeholder="e.g. Recount shelf with manager before writing off stock..."
+            className="w-full p-3 border border-slate-300 rounded-xl text-xs font-semibold text-slate-950"
+          />
+          <div className="flex items-center gap-2 justify-end">
+            <button
+              type="button"
+              onClick={() => setRejectTarget(null)}
+              className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={rejectReasonInput.trim().length < 5}
+              onClick={() =>
+                setPinFlow({
+                  kind: 'REJECT',
+                  adjustment: rejectTarget,
+                  rejectionReason: rejectReasonInput.trim(),
+                })
+              }
+              className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50"
+            >
+              Continue to Owner PIN
+            </button>
           </div>
-        </div>
+        </AppModal>
       )}
 
       {/* IMMUTABLE REVERSAL MODAL */}
       {reverseTarget && (
-        <div className="fixed inset-0 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 space-y-4">
-            <h3 className="font-bold text-slate-900 text-base">
-              Reverse Approved Adjustment {reverseTarget.id}
-            </h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Approved adjustments are immutable and cannot be deleted. Reversing will post an
-              equal-and-opposite adjustment of{' '}
-              <strong className="font-mono">
-                {reverseTarget.deltaUnits < 0
-                  ? `+${Math.abs(reverseTarget.deltaUnits)}u`
-                  : `-${Math.abs(reverseTarget.deltaUnits)}u`}
-              </strong>{' '}
-              for <strong>{reverseTarget.itemName}</strong> and sync to all devices.
-            </p>
-            <textarea
-              rows={3}
-              value={reverseNoteInput}
-              onChange={(e) => setReverseNoteInput(e.target.value)}
-              placeholder={`Explain why ${reverseTarget.id} is being reversed (min ${STOCK_ADJUSTMENT_MIN_NOTE_LENGTH} chars)...`}
-              className="w-full p-3 border border-slate-300 rounded-xl text-xs font-semibold text-slate-950"
-            />
-            <div className="flex items-center gap-2 justify-end">
-              <button
-                type="button"
-                onClick={() => setReverseTarget(null)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={reverseNoteInput.trim().length < STOCK_ADJUSTMENT_MIN_NOTE_LENGTH}
-                onClick={() =>
-                  setPinFlow({
-                    kind: 'REVERSE',
-                    adjustment: reverseTarget,
-                    reversalNote: reverseNoteInput.trim(),
-                  })
-                }
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-50"
-              >
-                Confirm Reversal with Owner PIN
-              </button>
-            </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => setReverseTarget(null)}
+          title={`Reverse Approved Adjustment ${reverseTarget.id}`}
+          theme="light"
+          maxWidthClass="max-w-md"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+        >
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Approved adjustments are immutable and cannot be deleted. Reversing will post an
+            equal-and-opposite adjustment of{' '}
+            <strong className="font-mono">
+              {reverseTarget.deltaUnits < 0
+                ? `+${Math.abs(reverseTarget.deltaUnits)}u`
+                : `-${Math.abs(reverseTarget.deltaUnits)}u`}
+            </strong>{' '}
+            for <strong>{reverseTarget.itemName}</strong> and sync to all devices.
+          </p>
+          <textarea
+            rows={3}
+            value={reverseNoteInput}
+            onChange={(e) => setReverseNoteInput(e.target.value)}
+            placeholder={`Explain why ${reverseTarget.id} is being reversed (min ${STOCK_ADJUSTMENT_MIN_NOTE_LENGTH} chars)...`}
+            className="w-full p-3 border border-slate-300 rounded-xl text-xs font-semibold text-slate-950"
+          />
+          <div className="flex items-center gap-2 justify-end">
+            <button
+              type="button"
+              onClick={() => setReverseTarget(null)}
+              className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={reverseNoteInput.trim().length < STOCK_ADJUSTMENT_MIN_NOTE_LENGTH}
+              onClick={() =>
+                setPinFlow({
+                  kind: 'REVERSE',
+                  adjustment: reverseTarget,
+                  reversalNote: reverseNoteInput.trim(),
+                })
+              }
+              className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-50"
+            >
+              Confirm Reversal with Owner PIN
+            </button>
           </div>
-        </div>
+        </AppModal>
       )}
 
       {/* PHOTO LIGHTBOX MODAL */}
       {previewPhotoUrl && (
-        <div
-          className="fixed inset-0 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4 z-50"
-          onClick={() => setPreviewPhotoUrl(null)}
+        <AppModal
+          isOpen={true}
+          onClose={() => setPreviewPhotoUrl(null)}
+          title="Stock Adjustment Evidence"
+          maxWidthClass="max-w-2xl"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 bg-black flex items-center justify-center"
         >
-          <div className="relative max-w-2xl w-full" onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              onClick={() => setPreviewPhotoUrl(null)}
-              className="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-white text-slate-900 flex items-center justify-center shadow-lg font-bold"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <img
-              src={previewPhotoUrl}
-              alt="Stock Adjustment Evidence"
-              className="w-full max-h-[80vh] object-contain rounded-2xl bg-black"
-            />
-          </div>
-        </div>
+          <img
+            src={previewPhotoUrl}
+            alt="Stock Adjustment Evidence"
+            className="w-full max-h-[75vh] object-contain rounded-xl bg-black"
+          />
+        </AppModal>
       )}
 
       {/* OWNER-ONLY PIN VERIFICATION MODAL */}

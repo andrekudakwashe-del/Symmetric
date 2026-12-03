@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Salesperson, ExpenseEntry } from '../../types';
 import { addExpense, isSupervisorOrAbove } from '../../db/roomDatabase';
 import { addMovement, getShiftId } from '../../db/cashLedger';
-import { X, Check, DollarSign, Tag, FileText, User, Receipt, Clock, ShieldCheck, AlertCircle } from 'lucide-react';
+import { Check, DollarSign, Tag, FileText, User, Receipt, Clock, ShieldCheck, AlertCircle } from 'lucide-react';
+import { AppModal } from '../ui/AppModal';
 
 interface Form2ExpenseModalProps {
   isOpen: boolean;
@@ -119,32 +120,22 @@ export const Form2ExpenseModal: React.FC<Form2ExpenseModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-scaleUp">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-emerald-600 via-teal-700 to-slate-900 p-4 text-white flex items-center justify-between">
-          <div className="flex items-center space-x-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-white/10 flex items-center justify-center font-bold text-white shadow-inner">
-              <Receipt className="w-5 h-5 text-emerald-200" />
-            </div>
-            <div>
-              <h3 className="text-base font-black tracking-tight">Add Petty Cash Expense</h3>
-              <p className="text-[11px] text-emerald-100">
-                Form 2 Cash Drawer • Paid Out Immediately • Supervisor Approval on Day End
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded-full bg-white/10 hover:bg-white/20 transition text-white"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      modalId="form2_expense_modal"
+      title="Add Petty Cash Expense"
+      subtitle="Form 2 Cash Drawer · Paid Out Immediately · Supervisor Approval on Day End"
+      headerIcon={
+        <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center font-bold text-white shadow-inner">
+          <Receipt className="w-5 h-5 text-emerald-200" />
         </div>
-
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+      }
+      headerClassName="bg-gradient-to-r from-emerald-600 via-teal-700 to-slate-900 border-slate-800 text-white"
+      maxWidthClass="max-w-lg"
+    >
+      {/* Form Body */}
+      <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4">
           {error && (
             <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
@@ -301,8 +292,7 @@ export const Form2ExpenseModal: React.FC<Form2ExpenseModalProps> = ({
               <span>Record Expense (-${amount || '0.00'})</span>
             </button>
           </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </AppModal>
   );
 };

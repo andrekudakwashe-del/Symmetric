@@ -29,6 +29,7 @@ import {
 } from '../../services/databaseBackupService';
 import { backupCryptoService } from '../../services/backupCryptoService';
 import { safeDateSlice, toDateStringSafe } from '../../utils/dateUtils';
+import { AppModal } from '../ui/AppModal';
 
 interface DatabaseRestoreModalProps {
   isOpen: boolean;
@@ -212,31 +213,26 @@ export const DatabaseRestoreModal: React.FC<DatabaseRestoreModalProps> = ({
   const handover = manifest?.handoverSummary;
   const isMasterOnly = manifest?.backupType === 'ADMIN_MASTER_UPDATE' || Boolean(manifest?.isMasterOnly);
 
+  const handleSafeClose = () => {
+    if (!isProcessing) onClose();
+  };
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl relative space-y-5 animate-fadeIn max-h-[92vh] overflow-y-auto">
-        {/* Header */}
-        <div className="flex items-start justify-between pb-3 border-b border-slate-800">
-          <div className="flex items-center gap-3">
-            <span className="p-2.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-400">
-              <Database className="w-5 h-5" />
-            </span>
-            <div>
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                Restore Database from Backup
-              </h3>
-              <p className="text-xs text-slate-400">
-                Encrypted restore for EOD handovers, master pushes, or complete system snapshots
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1 text-slate-400 hover:text-white rounded-lg bg-slate-800"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+    <AppModal
+      isOpen={isOpen}
+      onClose={handleSafeClose}
+      closeOnBackdrop={!isProcessing}
+      modalId="database_restore_modal"
+      maxWidthClass="max-w-lg"
+      title="Restore Database from Backup"
+      subtitle="Encrypted restore for EOD handovers, master pushes, or complete system snapshots"
+      headerIcon={
+        <span className="p-2 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 inline-flex">
+          <Database className="w-5 h-5" />
+        </span>
+      }
+      bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-5"
+    >
 
         {/* Success State */}
         {successResult ? (
@@ -711,7 +707,6 @@ export const DatabaseRestoreModal: React.FC<DatabaseRestoreModalProps> = ({
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </AppModal>
   );
 };

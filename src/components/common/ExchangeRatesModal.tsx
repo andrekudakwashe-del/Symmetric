@@ -30,6 +30,7 @@ import {
   logManagerOverride,
   verifySalespersonPin,
 } from '../../db/roomDatabase';
+import { AppModal } from '../ui/AppModal';
 
 interface ExchangeRatesModalProps {
   isOpen: boolean;
@@ -376,37 +377,25 @@ export const ExchangeRatesModal: React.FC<ExchangeRatesModalProps> = ({
   const parsedTestTarget = parseFloat(testTargetAmt) || 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh] text-white relative">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-[#6A4DFF] via-[#7B5BFF] to-[#FF8A00] p-4 sm:p-5 flex items-center justify-between shadow-lg">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center text-white font-black shadow-inner">
-              <Coins className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <span className="bg-white/20 text-white font-black text-[10px] tracking-wider px-2 py-0.5 rounded-md">
-                  INTERNATIONAL POS
-                </span>
-                <h3 className="text-lg font-black text-white">Multi-Currency &amp; Exchange Rates</h3>
-              </div>
-              <p className="text-xs text-white/80 mt-0.5">
-                Configure Base Currency, local exchange rates, and Cash Balancing (Form 2 &amp; 4) rules
-              </p>
-            </div>
+    <>
+      <AppModal
+        isOpen={isOpen}
+        onClose={onClose}
+        modalId="exchange_rates_modal"
+        title="Multi-Currency & Exchange Rates"
+        subtitle="Configure Base Currency, local exchange rates, and Cash Balancing (Form 2 & 4) rules"
+        headerMeta="INTERNATIONAL POS"
+        headerIcon={
+          <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center text-white font-black shadow-inner">
+            <Coins className="w-5 h-5" />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center transition active:scale-95"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
+        }
+        headerClassName="bg-gradient-to-r from-[#6A4DFF] via-[#7B5BFF] to-[#FF8A00] border-white/15 text-white"
+        maxWidthClass="max-w-2xl"
+        bodyClassName="flex-1 min-h-0 overflow-y-auto"
+      >
         {/* Form Body */}
-        <form onSubmit={handleSave} className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
+        <form onSubmit={handleSave} className="p-4 sm:p-5 space-y-4">
           {/* Security & Access Control Banner */}
           {!canEdit ? (
             <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-amber-200">
@@ -910,66 +899,75 @@ export const ExchangeRatesModal: React.FC<ExchangeRatesModalProps> = ({
             </button>
           </div>
         </form>
+      </AppModal>
 
-        {/* PIN Authorization Modal */}
-        {showPinModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
-            <div className="bg-slate-900 border border-amber-500/40 rounded-3xl w-full max-w-sm p-5 space-y-4 shadow-2xl text-center animate-scaleUp">
-              <div className="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center mx-auto">
-                <Lock className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-base font-black text-white">Owner Authorization Required</h3>
-                <p className="text-xs text-slate-400 mt-1">
-                  Enter an authorized Owner, Super Admin, or Manager PIN to unlock multi-currency and exchange rates
-                </p>
-              </div>
+      {/* PIN Authorization Modal (nested LIFO layer: closes before outer Exchange Rates modal on Back/Escape) */}
+      <AppModal
+        isOpen={showPinModal}
+        onClose={() => {
+          setShowPinModal(false);
+          setPinInput('');
+          setPinError(null);
+        }}
+        modalId="exchange_rates_pin_modal"
+        zIndexClass="z-[60]"
+        maxWidthClass="max-w-sm"
+        title="Owner Authorization Required"
+        headerMeta="Unlock Multi-Currency Editing"
+        headerIcon={
+          <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
+            <Lock className="w-5 h-5" />
+          </div>
+        }
+        panelClassName="border-amber-500/40"
+        bodyClassName="p-5 space-y-4 text-center overflow-y-auto"
+      >
+        <p className="text-xs text-slate-400">
+          Enter an authorized Owner, Super Admin, or Manager PIN to unlock multi-currency and exchange rates
+        </p>
 
-              {pinError && (
-                <div className="p-2.5 bg-rose-500/15 border border-rose-500/40 rounded-xl text-rose-300 text-xs font-semibold">
-                  {pinError}
-                </div>
-              )}
-
-              <form onSubmit={handleVerifyOwnerPin} className="space-y-3">
-                <input
-                  type="password"
-                  maxLength={6}
-                  autoFocus
-                  value={pinInput}
-                  onChange={(e) => {
-                    setPinInput(e.target.value);
-                    setPinError(null);
-                  }}
-                  placeholder="Enter 4-digit PIN"
-                  className="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-2xl py-3 px-4 text-center font-mono-num text-2xl tracking-widest text-amber-400 outline-none"
-                />
-
-                <div className="flex items-center space-x-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowPinModal(false);
-                      setPinInput('');
-                      setPinError(null);
-                    }}
-                    className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isVerifyingPin || !pinInput}
-                    className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 active:scale-95 text-slate-950 font-black text-xs shadow transition disabled:opacity-50"
-                  >
-                    Authorize
-                  </button>
-                </div>
-              </form>
-            </div>
+        {pinError && (
+          <div className="p-2.5 bg-rose-500/15 border border-rose-500/40 rounded-xl text-rose-300 text-xs font-semibold">
+            {pinError}
           </div>
         )}
-      </div>
-    </div>
+
+        <form onSubmit={handleVerifyOwnerPin} className="space-y-3">
+          <input
+            type="password"
+            maxLength={6}
+            autoFocus
+            value={pinInput}
+            onChange={(e) => {
+              setPinInput(e.target.value);
+              setPinError(null);
+            }}
+            placeholder="Enter 4-digit PIN"
+            className="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-2xl py-3 px-4 text-center font-mono-num text-2xl tracking-widest text-amber-400 outline-none"
+          />
+
+          <div className="flex items-center space-x-2 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                setShowPinModal(false);
+                setPinInput('');
+                setPinError(null);
+              }}
+              className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isVerifyingPin || !pinInput}
+              className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 active:scale-95 text-slate-950 font-black text-xs shadow transition disabled:opacity-50"
+            >
+              Authorize
+            </button>
+          </div>
+        </form>
+      </AppModal>
+    </>
   );
 };

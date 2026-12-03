@@ -23,6 +23,7 @@ import {
 import { meshSyncService } from '../../services/meshSyncService';
 import { P2PMeshPeer } from '../../types';
 import { OfflineQRCode } from './OfflineQRCode';
+import { AppModal } from '../ui/AppModal';
 
 interface ShareDeviceModalProps {
   isOpen: boolean;
@@ -141,47 +142,38 @@ export const ShareDeviceModal: React.FC<ShareDeviceModalProps> = ({
   };
 
   return (
-    <div
-      id="share-device-modal-backdrop"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn"
-    >
-      <div
-        id="share-device-modal-card"
-        className="bg-slate-900 border border-emerald-500/40 rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-5 text-white max-h-[92vh] overflow-y-auto"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-          <div className="flex items-center space-x-3">
-            <div className="p-2.5 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-              <Share2 className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="text-lg font-black text-white flex items-center gap-2">
-                <span>Connect Second Terminal</span>
-                <span
-                  className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-bold border ${
-                    peerCount > 0
-                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                      : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30'
-                  }`}
-                >
-                  {peerCount > 0 ? `${peerCount + 1} Terminals Synced` : 'Ready to Pair'}
-                </span>
-              </h3>
-              <p className="text-xs text-slate-400 font-mono">
-                Works offline on local Wi-Fi router or Android hotspot (0% internet required)
-              </p>
-            </div>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      modalId="share_device_modal"
+      maxWidthClass="max-w-xl"
+      title="Connect Second Terminal"
+      headerMeta={peerCount > 0 ? `${peerCount + 1} Terminals Synced` : 'Ready to Pair'}
+      subtitle="Works offline on local Wi-Fi router or Android hotspot (0% internet required)"
+      headerIcon={
+        <div className="p-2 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+          <Share2 className="w-5 h-5" />
+        </div>
+      }
+      panelClassName="border-emerald-500/40"
+      bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-5 text-white"
+      footer={
+        <div className="flex justify-between items-center gap-3">
+          <div className="flex items-center space-x-2 text-[11px] text-slate-400">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span>Branch {branchCode} Cluster Ready</span>
           </div>
           <button
-            id="share-modal-close-button"
+            id="share-modal-done-button"
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+            className="px-6 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            Done
           </button>
         </div>
+      }
+    >
 
         {/* Live Peer Status Banner */}
         {peerCount > 0 ? (
@@ -520,22 +512,6 @@ export const ShareDeviceModal: React.FC<ShareDeviceModalProps> = ({
           </div>
         )}
 
-        {/* Footer Actions */}
-        <div className="flex justify-between items-center pt-2 border-t border-slate-800">
-          <div className="flex items-center space-x-2 text-[11px] text-slate-400">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Branch {branchCode} Cluster Ready</span>
-          </div>
-          <button
-            id="share-modal-done-button"
-            type="button"
-            onClick={onClose}
-            className="px-6 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition cursor-pointer"
-          >
-            Done
-          </button>
-        </div>
-      </div>
-    </div>
+    </AppModal>
   );
 };

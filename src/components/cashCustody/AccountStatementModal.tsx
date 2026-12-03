@@ -10,7 +10,6 @@ import {
 import { toTimeStringSafe } from '../../utils/dateUtils';
 import { formatUnitCost } from '../../utils/inventoryMath';
 import {
-  X,
   Download,
   Search,
   Landmark,
@@ -29,6 +28,7 @@ import {
   Tag,
   Banknote,
 } from 'lucide-react';
+import { AppModal } from '../ui/AppModal';
 
 interface AccountStatementModalProps {
   accountId: string | null;
@@ -253,9 +253,9 @@ export const AccountStatementModal: React.FC<AccountStatementModalProps> = ({
       `"${(e.approvedBy || '').replace(/"/g, '""')}"`,
       `"${(e.receivedBy || '').replace(/"/g, '""')}"`,
       e.status,
-      e.inAmount.toFixed(2),
-      e.outAmount.toFixed(2),
-      e.runningBalance.toFixed(2),
+      (Number(e.inAmount) || 0).toFixed(2),
+      (Number(e.outAmount) || 0).toFixed(2),
+      (Number(e.runningBalance) || 0).toFixed(2),
       ...(hasNative
         ? [
             e.nativeCurrency || acc?.native_currency || '',
@@ -325,57 +325,48 @@ export const AccountStatementModal: React.FC<AccountStatementModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
-      <div className="bg-slate-900 border border-slate-700/80 rounded-3xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
-        {/* Responsive Header (fixed mobile wrapping!) */}
-        <div className="p-3.5 sm:p-5 bg-slate-950 border-b border-slate-800 flex items-start justify-between gap-2.5 shrink-0">
-          <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center border shrink-0 ${headerIconClass}`}>
-              {renderHeaderIcon()}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center flex-wrap gap-1.5">
-                <h3 className="text-sm sm:text-base font-bold text-white leading-tight truncate">
-                  {acc?.account_name || 'Account Statement'}
-                </h3>
-                {shortAccCode && (
-                  <span
-                    title={acc?.account_id}
-                    className="px-2 py-0.5 rounded-md bg-slate-800/90 text-slate-300 font-mono text-[10px] border border-slate-700 whitespace-nowrap shrink-0"
-                  >
-                    {shortAccCode}
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-slate-400 mt-0.5 truncate">
-                {balanceSubtitle} · Double-entry custodial ledger
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 text-xs font-semibold flex items-center gap-1.5 transition"
-              title="Download CSV statement"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Export CSV</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white transition"
-              aria-label="Close statement"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+    <AppModal
+      isOpen={Boolean(accountId)}
+      onClose={onClose}
+      title={acc?.account_name || 'Account Statement'}
+      headerMeta={shortAccCode || undefined}
+      subtitle={`${balanceSubtitle} · Double-entry custodial ledger`}
+      maxWidthClass="max-w-5xl"
+      modalId="account_statement_modal"
+      panelClassName="border-slate-700/80"
+      bodyClassName="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+      headerIcon={
+        <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center border ${headerIconClass}`}>
+          {renderHeaderIcon()}
         </div>
-
-        {/* Unified Scrollable Statement Body (keeps Header & Footer pinned so mobile/desktop never sticks) */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+      }
+      headerActions={
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          className="px-2.5 sm:px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 text-xs font-semibold flex items-center gap-1.5 transition"
+          title="Download CSV statement"
+        >
+          <Download className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Export CSV</span>
+        </button>
+      }
+      footer={
+        <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
+          <div className="truncate">
+            Showing <strong className="text-white">{ledgerData.filteredEntries.length}</strong> movements · Double-entry custody ledger
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition shrink-0"
+          >
+            Close Statement
+          </button>
+        </div>
+      }
+    >
+      <div>
           {/* Account Switcher Bar */}
           <div className="px-3.5 sm:px-5 py-2.5 bg-slate-900/95 border-b border-slate-800 flex items-center gap-2 overflow-x-auto">
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider shrink-0">
@@ -416,7 +407,7 @@ export const AccountStatementModal: React.FC<AccountStatementModalProps> = ({
                 Current Balance
               </div>
               <div className="text-base sm:text-xl font-black text-cyan-300 font-mono tabular-nums mt-0.5">
-                ${ledgerData.currentBalance.toFixed(2)}
+                ${(Number(ledgerData.currentBalance) || 0).toFixed(2)}
               </div>
               {hasNative ? (
                 <div className="text-[11px] font-mono font-bold text-amber-300 mt-0.5">
@@ -432,7 +423,7 @@ export const AccountStatementModal: React.FC<AccountStatementModalProps> = ({
                 Period Inflows
               </div>
               <div className="text-base sm:text-xl font-black text-emerald-400 font-mono tabular-nums mt-0.5">
-                +${ledgerData.filteredIn.toFixed(2)}
+                +${(Number(ledgerData.filteredIn) || 0).toFixed(2)}
               </div>
               {hasNative ? (
                 <div className="text-[11px] font-mono text-emerald-300/90 mt-0.5">
@@ -448,7 +439,7 @@ export const AccountStatementModal: React.FC<AccountStatementModalProps> = ({
                 Period Outflows
               </div>
               <div className="text-base sm:text-xl font-black text-rose-400 font-mono tabular-nums mt-0.5">
-                -${ledgerData.filteredOut.toFixed(2)}
+                -${(Number(ledgerData.filteredOut) || 0).toFixed(2)}
               </div>
               {hasNative ? (
                 <div className="text-[11px] font-mono text-rose-300/90 mt-0.5">
@@ -465,10 +456,10 @@ export const AccountStatementModal: React.FC<AccountStatementModalProps> = ({
               </div>
               <div
                 className={`text-base sm:text-xl font-black font-mono tabular-nums mt-0.5 ${
-                  ledgerData.filteredNet >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                  (Number(ledgerData.filteredNet) || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
                 }`}
               >
-                {ledgerData.filteredNet >= 0 ? '+' : '-'}${Math.abs(ledgerData.filteredNet).toFixed(2)}
+                {(Number(ledgerData.filteredNet) || 0) >= 0 ? '+' : '-'}${Math.abs(Number(ledgerData.filteredNet) || 0).toFixed(2)}
               </div>
               <div className="text-[10px] text-slate-500 mt-0.5">
                 {ledgerData.filteredEntries.length} movement{ledgerData.filteredEntries.length !== 1 ? 's' : ''}
@@ -630,7 +621,7 @@ export const AccountStatementModal: React.FC<AccountStatementModalProps> = ({
                           isIn ? 'text-emerald-400' : 'text-rose-400'
                         }`}
                       >
-                        {isIn ? '+' : '-'}${(isIn ? entry.inAmount : entry.outAmount).toFixed(2)}
+                        {isIn ? '+' : '-'}${(Number(isIn ? entry.inAmount : entry.outAmount) || 0).toFixed(2)}
                       </div>
                       {entry.nativeCurrency && nativeValue !== undefined && nativeValue > 0 && (
                         <div className="text-[11px] font-mono font-bold text-amber-300">
@@ -639,7 +630,7 @@ export const AccountStatementModal: React.FC<AccountStatementModalProps> = ({
                         </div>
                       )}
                       <div className="text-[10px] font-mono text-slate-500">
-                        Bal: <span className="text-slate-300">${entry.runningBalance.toFixed(2)}</span>
+                        Bal: <span className="text-slate-300">${(Number(entry.runningBalance) || 0).toFixed(2)}</span>
                       </div>
                       <div className="text-[10px] text-cyan-400 flex items-center gap-0.5 mt-0.5">
                         <span>{isExpanded ? 'Hide' : 'Details'}</span>
@@ -753,7 +744,7 @@ export const AccountStatementModal: React.FC<AccountStatementModalProps> = ({
                                     </span>
                                   </span>
                                   <span className="font-mono font-bold text-emerald-400 shrink-0">
-                                    ${it.lineTotal.toFixed(2)}
+                                    ${(Number(it.lineTotal ?? (Number(it.unitCost) || 0) * (Number(it.qty) || 0)) || 0).toFixed(2)}
                                   </span>
                                 </div>
                               ))}
@@ -774,22 +765,7 @@ export const AccountStatementModal: React.FC<AccountStatementModalProps> = ({
             })
           )}
           </div>
-        </div>
-
-        {/* Footer */}
-        <div className="px-4 py-3 bg-slate-950 border-t border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-400 shrink-0">
-          <div className="truncate">
-            Showing <strong className="text-white">{ledgerData.filteredEntries.length}</strong> movements · Double-entry custody ledger
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition shrink-0"
-          >
-            Close Statement
-          </button>
-        </div>
       </div>
-    </div>
+    </AppModal>
   );
 };

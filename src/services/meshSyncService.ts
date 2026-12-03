@@ -126,6 +126,7 @@ import {
   saveFinalCashCount,
   saveSupplierInvoiceVoucher,
   saveBusinessDayClosure,
+  onBusinessDayClosureChanged,
   saveElectronicSettlement,
   saveCategories,
   getCategories,
@@ -1461,6 +1462,11 @@ class MeshSyncManager {
     // Auto-hook into Electronic Settlements (EcoCash & ZiG confirmations): broadcast via SyncCore to Local Hub, Cloud & mesh
     onElectronicSettlementChanged((settlement: any) => {
       this.broadcastElectronicSettlement(settlement);
+    });
+
+    // Auto-hook into End-of-Day Business Day Closures / Reopens: broadcast immediately so all till devices roll business date in real time
+    onBusinessDayClosureChanged((closure: any) => {
+      this.broadcastBusinessDayClosure(closure);
     });
 
     // Auto-hook into Cash Drawer Movements: broadcast in real-time so cash balances across devices
@@ -9806,6 +9812,56 @@ class MeshSyncManager {
       },
     });
     this.addLog('BROADCAST', `Electronic Settlement ${sId} (${cleanSettlement.date}) broadcasted to SyncCore & mesh`, this.config.deviceName);
+    this.notifyPeerSubscribers();
+  }
+
+  /**
+   * Broadcast an End-of-Day Business Day Closure / Reopen via SyncCore
+   * to Local Hub, Cloud backend, and mesh peers so all tills advance Business Date in real time.
+   */
+  public broadcastBusinessDayClosure(closure: any, options?: { isReconPush?: boolean }) {
+    const isReconPush = Boolean(options?.isReconPush);
+    if (this.isIngestingFromHub && !isReconPush) return;
+    if (!closure) return;
+    if (!isReconPush && (closure.fromMesh || closure.fromSync)) return;
+
+    const cBranch = closure.branchId || closure.branch_id || this.config.branchId || 'BR-MAIN';
+    const cId = String(closure.id || `EOD-${String(closure.date || '').replace(/-/g, '')}-${cBranch}`).trim();
+    if (!cId) return;
+
+    const updatedAt = Number(closure.updatedAt) || Date.now();
+    const lastUpdated = closure.lastUpdated || new Date(updatedAt).toISOString();
+    const cleanClosure: any = {
+      ...closure,
+      id: cId,
+      companyId: closure.companyId || closure.company_id || this.config.companyId,
+      company_id: closure.company_id || closure.companyId || this.config.companyId,
+      branchId: cBranch,
+      branch_id: cBranch,
+      target_branch_id: 'ALL',
+      updatedAt,
+      lastUpdated,
+    };
+    delete cleanClosure.fromMesh;
+    delete cleanClosure.fromSync;
+
+    const packetId = `EOD-PKT-${cId}-${updatedAt}`;
+    void this.dispatchEnvelope('business_day_closure', cId, cleanClosure, {
+      action: 'UPSERT',
+      targetBranchId: 'ALL',
+      updatedAt,
+      topicSuffix: 'business_day_closure',
+      packetId,
+      meta: {
+        wireAction: 'CLOSURE_SYNC',
+        isReconPush,
+      },
+    });
+    this.addLog(
+      'BROADCAST',
+      `Business Day Closure ${cId} (${cleanClosure.date} · ${cleanClosure.status}) broadcasted to SyncCore & mesh`,
+      this.config.deviceName
+    );
     this.notifyPeerSubscribers();
   }
 

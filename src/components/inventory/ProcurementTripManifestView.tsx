@@ -31,6 +31,7 @@ import {
   Layers,
   ArrowUpRight,
 } from 'lucide-react';
+import { AppModal } from '../ui/AppModal';
 import {
   ProcurementTripManifest,
   TripLandedCost,
@@ -982,20 +983,14 @@ export const ProcurementTripManifestView: React.FC<ProcurementTripManifestViewPr
 
       {/* Modal: Link Existing GRN */}
       {showLinkGrnModal && currentTrip && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Plus className="w-4 h-4 text-indigo-400" />
-                Link Supplier Invoices to {currentTrip.tripNumber}
-              </h3>
-              <button
-                onClick={() => setShowLinkGrnModal(false)}
-                className="p-1 text-slate-400 hover:text-white rounded-lg"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => setShowLinkGrnModal(false)}
+          title={`Link Supplier Invoices to ${currentTrip.tripNumber}`}
+          headerIcon={<Plus className="w-4 h-4 text-indigo-400" />}
+          maxWidthClass="max-w-2xl"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+        >
 
             <p className="text-xs text-slate-400">
               Select existing Goods Received Notes (GRNs) received on this date or trip to apportion the shared transport.
@@ -1052,26 +1047,21 @@ export const ProcurementTripManifestView: React.FC<ProcurementTripManifestViewPr
                 Close
               </button>
             </div>
-          </div>
-        </div>
+        </AppModal>
       )}
 
       {/* Modal: Printable Manifest Voucher */}
       {showPrintModal && currentTrip && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-3xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Printer className="w-4 h-4 text-indigo-400" />
-                Procurement Trip Manifest Voucher
-              </h3>
-              <button
-                onClick={() => setShowPrintModal(false)}
-                className="p-1 text-slate-400 hover:text-white rounded-lg"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => setShowPrintModal(false)}
+          title="Procurement Trip Manifest Voucher"
+          subtitle={currentTrip.tripNumber}
+          headerIcon={<Printer className="w-4 h-4 text-indigo-400" />}
+          headerClassName="no-print bg-slate-950 border-slate-800 text-white"
+          maxWidthClass="max-w-3xl"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+        >
 
             {/* Printable Sheet */}
             <div className="bg-white text-slate-900 p-8 rounded-xl font-sans shadow-lg space-y-6">
@@ -1190,8 +1180,7 @@ export const ProcurementTripManifestView: React.FC<ProcurementTripManifestViewPr
                 Close
               </button>
             </div>
-          </div>
-        </div>
+        </AppModal>
       )}
     </div>
   );

@@ -43,6 +43,7 @@ import {
 import { BranchGrvPicker } from './BranchGrvPicker';
 import { AccountStatementModal, formatNativeAmount } from './AccountStatementModal';
 import { CommercialBanksModal } from './CommercialBanksModal';
+import { AppModal } from '../ui/AppModal';
 import { toTimeStringSafe } from '../../utils/dateUtils';
 import {
   PlusCircle,
@@ -497,7 +498,7 @@ export const AccountsClerkVoucherView: React.FC<AccountsClerkVoucherViewProps> =
       } else if (created.status === 'PENDING_ACCEPTANCE') {
         showToast(`Voucher ${created.transfer_id} issued. Cashier must enter PIN on POS to accept custody.`);
       } else if (created.status === 'IN_TRANSIT') {
-        showToast(`Voucher ${created.transfer_id} dispatched. Deducted $${created.amount.toFixed(2)} from safe into Transit.`);
+        showToast(`Voucher ${created.transfer_id} dispatched. Deducted $${(Number(created.amount) || 0).toFixed(2)} from safe into Transit.`);
       } else if (created.is_owner_override) {
         showToast(`⚡ Break-Glass / Lean Action: Voucher ${created.transfer_id} processed directly.`);
       } else {
@@ -769,7 +770,7 @@ export const AccountsClerkVoucherView: React.FC<AccountsClerkVoucherViewProps> =
           <div className="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-3">
             <div className="text-[11px] text-slate-400 font-medium">Cash in Transit</div>
             <div className={`text-lg font-bold font-mono tabular-nums mt-0.5 ${inTransitTotal > 0 ? 'text-purple-400' : 'text-slate-400'}`}>
-              ${inTransitTotal.toFixed(2)}
+              ${(Number(inTransitTotal) || 0).toFixed(2)}
             </div>
             <div className="text-[10px] text-slate-500 mt-0.5">En Route (Couriers / Bank)</div>
           </div>
@@ -802,7 +803,7 @@ export const AccountsClerkVoucherView: React.FC<AccountsClerkVoucherViewProps> =
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Total supplier payout pending: <strong className="text-emerald-400 font-mono">${unpaidGrvs.reduce((acc, g) => acc + g.totalCost, 0).toFixed(2)}</strong> • Packaged inside Pay Supplier modal
+                Total supplier payout pending: <strong className="text-emerald-400 font-mono">${unpaidGrvs.reduce((acc, g) => acc + (Number(g.totalCost) || 0), 0).toFixed(2)}</strong> • Packaged inside Pay Supplier modal
               </p>
             </div>
           </div>
@@ -1212,24 +1213,15 @@ export const AccountsClerkVoucherView: React.FC<AccountsClerkVoucherViewProps> =
       </div>
 
       {/* Modal: New Voucher Dialog */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <div className="flex items-center space-x-2">
-                <FileCheck className="w-5 h-5 text-indigo-400" />
-                <h3 className="text-base font-bold text-white">
-                  Issue {modalType.replace(/_/g, ' ')} Voucher
-                </h3>
-              </div>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="p-1.5 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
+      <AppModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={`Issue ${modalType.replace(/_/g, ' ')} Voucher`}
+        headerIcon={<FileCheck className="w-5 h-5 text-indigo-400" />}
+        maxWidthClass="max-w-lg"
+        modalId="clerk_issue_voucher_modal"
+        bodyClassName="p-5 sm:p-6"
+      >
             <form onSubmit={handleCreateVoucher} className="space-y-4">
               {/* Amount input */}
               <div>
@@ -1412,7 +1404,7 @@ export const AccountsClerkVoucherView: React.FC<AccountsClerkVoucherViewProps> =
                       <span>Commercial Banking Details ({modalType === 'BANK_DEPOSIT' ? 'Deposit Into' : 'Withdrawal From'})</span>
                     </div>
                     <span className="text-[10px] font-mono text-cyan-400">
-                      Total Bank Bal: ${totalBankBalance.toFixed(2)}
+                      Total Bank Bal: ${(Number(totalBankBalance) || 0).toFixed(2)}
                     </span>
                   </div>
                   <div>
@@ -1557,32 +1549,42 @@ export const AccountsClerkVoucherView: React.FC<AccountsClerkVoucherViewProps> =
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </AppModal>
 
       {/* Modal: PIN Verification Prompt */}
-      {pinDialogTransfer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-sm p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-              <div className="flex items-center space-x-2">
-                <KeyRound className="w-5 h-5 text-indigo-400" />
-                <h3 className="text-sm font-bold text-white">
-                  {pinAction === 'owner_approve' ? 'Owner Authorization PIN' : 'Cashier Physical Custody PIN'}
-                </h3>
-              </div>
-              <button
-                onClick={() => setPinDialogTransfer(null)}
-                className="p-1.5 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
+      <AppModal
+        isOpen={Boolean(pinDialogTransfer)}
+        onClose={() => setPinDialogTransfer(null)}
+        title={pinAction === 'owner_approve' ? 'Owner Authorization PIN' : 'Cashier Physical Custody PIN'}
+        headerIcon={<KeyRound className="w-5 h-5 text-indigo-400" />}
+        maxWidthClass="max-w-sm"
+        modalId="clerk_pin_verify_modal"
+        bodyClassName="p-5 space-y-4"
+        footer={
+          <div className="flex items-center justify-end space-x-2 w-full">
+            <button
+              type="button"
+              onClick={() => setPinDialogTransfer(null)}
+              className="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleExecutePinAction}
+              disabled={!enteredPin}
+              className="min-h-[44px] px-5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold shadow-lg transition-all"
+            >
+              Sign & Authorize
+            </button>
+          </div>
+        }
+      >
+        {pinDialogTransfer && (
+          <>
             <div className="text-xs text-slate-300 space-y-1">
               <div>Voucher: <span className="font-mono font-bold text-white">{pinDialogTransfer.transfer_id}</span></div>
-              <div>Amount: <span className="font-mono font-bold text-emerald-400">${pinDialogTransfer.amount.toFixed(2)}</span></div>
+              <div>Amount: <span className="font-mono font-bold text-emerald-400">${(Number(pinDialogTransfer.amount) || 0).toFixed(2)}</span></div>
               <p className="text-[11px] text-slate-400 mt-2">
                 {pinAction === 'owner_approve'
                   ? 'Enter Owner PIN to approve cash withdrawal from safe.'
@@ -1601,45 +1603,40 @@ export const AccountsClerkVoucherView: React.FC<AccountsClerkVoucherViewProps> =
                 className="w-full min-h-[48px] text-center tracking-widest text-lg font-mono font-bold bg-slate-950 border border-slate-800 rounded-2xl text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500"
               />
             </div>
-
-            <div className="flex items-center justify-end space-x-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setPinDialogTransfer(null)}
-                className="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleExecutePinAction}
-                disabled={!enteredPin}
-                className="min-h-[44px] px-5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold shadow-lg transition-all"
-              >
-                Sign & Authorize
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AppModal>
 
       {/* Modal: Return Aborted Transit to Safe */}
-      {returnModalTransfer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-              <div className="flex items-center space-x-2">
-                <RotateCcw className="w-5 h-5 text-amber-400" />
-                <h3 className="text-sm font-bold text-white">Return Transit Cash to Safe</h3>
-              </div>
-              <button
-                onClick={() => setReturnModalTransfer(null)}
-                className="p-1.5 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
+      <AppModal
+        isOpen={Boolean(returnModalTransfer)}
+        onClose={() => setReturnModalTransfer(null)}
+        title="Return Transit Cash to Safe"
+        headerIcon={<RotateCcw className="w-5 h-5 text-amber-400" />}
+        maxWidthClass="max-w-md"
+        modalId="clerk_return_transit_modal"
+        bodyClassName="p-5 space-y-4"
+        footer={
+          <div className="flex items-center justify-end space-x-2 w-full">
+            <button
+              type="button"
+              onClick={() => setReturnModalTransfer(null)}
+              className="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => returnModalTransfer && handleReturnTransitCash(returnModalTransfer, returnReason)}
+              className="min-h-[44px] px-5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow-lg transition-all"
+            >
+              Confirm Return to Safe
+            </button>
+          </div>
+        }
+      >
+        {returnModalTransfer && (
+          <>
             <div className="text-xs text-slate-300 space-y-2 p-3 bg-slate-950 rounded-2xl border border-slate-800">
               <div className="flex justify-between">
                 <span className="text-slate-400">Voucher Ref:</span>
@@ -1647,14 +1644,14 @@ export const AccountsClerkVoucherView: React.FC<AccountsClerkVoucherViewProps> =
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">Cash Amount:</span>
-                <span className="font-mono font-black text-amber-400">${returnModalTransfer.amount.toFixed(2)}</span>
+                <span className="font-mono font-black text-amber-400">${(Number(returnModalTransfer.amount) || 0).toFixed(2)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">Original Destination:</span>
                 <span className="text-white">{returnModalTransfer.recipient_name || returnModalTransfer.bank_name || returnModalTransfer.type}</span>
               </div>
               <p className="text-[11px] text-slate-400 pt-1 border-t border-slate-900">
-                This will abort the trip, increment the Branch Safe balance by <strong>${returnModalTransfer.amount.toFixed(2)}</strong>, and log a reversed cash entry.
+                This will abort the trip, increment the Branch Safe balance by <strong>${(Number(returnModalTransfer.amount) || 0).toFixed(2)}</strong>, and log a reversed cash entry.
               </p>
             </div>
 
@@ -1670,48 +1667,39 @@ export const AccountsClerkVoucherView: React.FC<AccountsClerkVoucherViewProps> =
                 className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-600 focus:outline-none focus:border-amber-500"
               />
             </div>
-
-            <div className="flex items-center justify-end space-x-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setReturnModalTransfer(null)}
-                className="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => handleReturnTransitCash(returnModalTransfer, returnReason)}
-                className="min-h-[44px] px-5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow-lg transition-all"
-              >
-                Confirm Return to Safe
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AppModal>
 
       {/* Modal: Cash Governance & Staff Shortage Policy Config */}
-      {isGovernanceModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-xl p-5 sm:p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center">
-                  <Settings2 className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-white">Cash Custody &amp; Governance Policy</h3>
-                  <p className="text-[11px] text-slate-400">Configure dual control vs. lean operations for staff shortages</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsGovernanceModalOpen(false)}
-                className="p-1.5 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <AppModal
+        isOpen={isGovernanceModalOpen}
+        onClose={() => setIsGovernanceModalOpen(false)}
+        title="Cash Custody & Governance Policy"
+        subtitle="Configure dual control vs. lean operations for staff shortages"
+        headerIcon={<Settings2 className="w-4 h-4 text-indigo-400" />}
+        maxWidthClass="max-w-xl"
+        modalId="clerk_governance_policy_modal"
+        bodyClassName="p-5 sm:p-6 space-y-5"
+        footer={
+          <div className="flex items-center justify-end space-x-2 w-full">
+            <button
+              type="button"
+              onClick={() => setIsGovernanceModalOpen(false)}
+              className="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSaveGovernance(govConfig)}
+              className="min-h-[44px] px-5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg transition-all"
+            >
+              Save Governance Policy
+            </button>
+          </div>
+        }
+      >
 
             {/* Governance Mode Switch */}
             <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
@@ -1861,25 +1849,7 @@ export const AccountsClerkVoucherView: React.FC<AccountsClerkVoucherViewProps> =
               </div>
             </div>
 
-            <div className="flex items-center justify-end space-x-2 pt-2 border-t border-slate-800">
-              <button
-                type="button"
-                onClick={() => setIsGovernanceModalOpen(false)}
-                className="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSaveGovernance(govConfig)}
-                className="min-h-[44px] px-5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg transition-all"
-              >
-                Save Governance Policy
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      </AppModal>
 
       {/* 🏦 Commercial Bank, EcoCash & ZiG Accounts Modal */}
       <CommercialBanksModal
@@ -1919,28 +1889,18 @@ export const AccountsClerkVoucherView: React.FC<AccountsClerkVoucherViewProps> =
       />
 
       {/* ⚡ Record Safe Vault / Clerk Float Operating Expense Modal */}
-      {isCustodialExpenseModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
-          <div className="bg-slate-900 border border-amber-500/40 rounded-3xl w-full max-w-lg p-5 sm:p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center border border-amber-500/40 shrink-0">
-                  <Flame className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-bold text-white">Record Safe Vault / Clerk Expense</h3>
-                  <p className="text-[11px] text-slate-400">Pay store utilities, rent, generator fuel, or maintenance linked to Profit &amp; Loss</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsCustodialExpenseModalOpen(false)}
-                className="p-1.5 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
+      <AppModal
+        isOpen={isCustodialExpenseModalOpen}
+        onClose={() => !isSubmittingExpense && setIsCustodialExpenseModalOpen(false)}
+        closeOnBackdrop={!isSubmittingExpense}
+        title="Record Safe Vault / Clerk Expense"
+        subtitle="Pay store utilities, rent, generator fuel, or maintenance linked to Profit & Loss"
+        headerIcon={<Flame className="w-5 h-5 text-amber-400" />}
+        maxWidthClass="max-w-lg"
+        modalId="clerk_custodial_expense_modal"
+        panelClassName="border-amber-500/40"
+        bodyClassName="p-5 sm:p-6"
+      >
             <form onSubmit={handleRecordCustodialExpenseSubmit} className="space-y-3.5">
               {/* Source Cash Account Selection */}
               <div>
@@ -2108,9 +2068,7 @@ export const AccountsClerkVoucherView: React.FC<AccountsClerkVoucherViewProps> =
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </AppModal>
     </div>
   );
 };

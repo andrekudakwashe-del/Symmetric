@@ -32,6 +32,7 @@ import {
   Menu,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { AppModal } from '../ui/AppModal';
 
 interface RoleConfigurationManagerProps {
   currentUser: Salesperson;
@@ -759,85 +760,82 @@ export const RoleConfigurationManager: React.FC<RoleConfigurationManagerProps> =
       </div>
 
       {/* Modal: Create Custom Role */}
-      {isCreatingRole && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
-          <div className="bg-slate-900 border border-purple-500/40 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
-            <div className="flex items-center space-x-3">
-              <div className="w-12 h-12 rounded-2xl bg-amber-400/20 text-amber-300 flex items-center justify-center font-bold">
-                <Plus className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-base font-black text-white">Create Custom Staff Role</h3>
-                <p className="text-xs text-slate-400">
-                  Add a brand new role with customized module ranking
-                </p>
-              </div>
-            </div>
-
-            <form onSubmit={handleCreateRoleSubmit} className="space-y-3 pt-2">
-              <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">
-                  Role Title (e.g. Senior Cashier, Stock Controller)
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Senior Cashier"
-                  value={newRoleName}
-                  onChange={(e) => setNewRoleName(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-amber-400"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">
-                  Description
-                </label>
-                <input
-                  type="text"
-                  placeholder="Describe role responsibilities"
-                  value={newRoleDesc}
-                  onChange={(e) => setNewRoleDesc(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-amber-400"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">
-                  Clone Initial Setup From:
-                </label>
-                <select
-                  value={cloneFromRoleId}
-                  onChange={(e) => setCloneFromRoleId(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-amber-400"
-                >
-                  {Object.values(roleDefs).map((r) => (
-                    <option key={r.roleId} value={r.roleId}>
-                      {r.roleName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center space-x-2 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setIsCreatingRole(false)}
-                  className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 text-xs font-black transition shadow-lg shadow-amber-950/40"
-                >
-                  Create &amp; Configure
-                </button>
-              </div>
-            </form>
+      <AppModal
+        isOpen={isCreatingRole}
+        onClose={() => setIsCreatingRole(false)}
+        title="Create Custom Staff Role"
+        subtitle="Add a brand new role with customized module ranking"
+        headerIcon={
+          <div className="w-10 h-10 rounded-2xl bg-amber-400/20 text-amber-300 flex items-center justify-center font-bold">
+            <Plus className="w-5 h-5" />
           </div>
-        </div>
-      )}
+        }
+        maxWidthClass="max-w-md"
+        panelClassName="border-purple-500/40"
+        modalId="role_config_create_custom_role"
+      >
+        <form onSubmit={handleCreateRoleSubmit} className="space-y-3">
+          <div>
+            <label className="text-xs font-bold text-slate-300 block mb-1">
+              Role Title (e.g. Senior Cashier, Stock Controller)
+            </label>
+            <input
+              type="text"
+              required
+              placeholder="e.g. Senior Cashier"
+              value={newRoleName}
+              onChange={(e) => setNewRoleName(e.target.value)}
+              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-amber-400"
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-bold text-slate-300 block mb-1">
+              Description
+            </label>
+            <input
+              type="text"
+              placeholder="Describe role responsibilities"
+              value={newRoleDesc}
+              onChange={(e) => setNewRoleDesc(e.target.value)}
+              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-amber-400"
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-bold text-slate-300 block mb-1">
+              Clone Initial Setup From:
+            </label>
+            <select
+              value={cloneFromRoleId}
+              onChange={(e) => setCloneFromRoleId(e.target.value)}
+              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-amber-400"
+            >
+              {Object.values(roleDefs).map((r) => (
+                <option key={r.roleId} value={r.roleId}>
+                  {r.roleName}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center space-x-2 pt-3">
+            <button
+              type="button"
+              onClick={() => setIsCreatingRole(false)}
+              className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 text-xs font-black transition shadow-lg shadow-amber-950/40"
+            >
+              Create &amp; Configure
+            </button>
+          </div>
+        </form>
+      </AppModal>
     </div>
   );
 };

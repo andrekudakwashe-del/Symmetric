@@ -26,6 +26,7 @@ import {
   Calendar,
   Layers,
 } from 'lucide-react';
+import { AppModal } from '../ui/AppModal';
 import {
   DataDictionaryItem,
   TableRelationship,
@@ -1326,100 +1327,88 @@ export const UniversalReportBuilder: React.FC<UniversalReportBuilderProps> = ({
       {/* ==================================================================== */}
       {/* MODAL: VIEW COMPILED ROOM @RAWQUERY SQL */}
       {/* ==================================================================== */}
-      {showSqlModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <div className="flex items-center space-x-2">
-                <Code2 className="w-5 h-5 text-indigo-400" />
-                <h3 className="text-base font-black text-white">
-                  Room @RawQuery &amp; Parameterized SQL
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowSqlModal(false)}
-                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 text-xs font-bold"
-              >
-                Close
-              </button>
-            </div>
+      <AppModal
+        isOpen={showSqlModal}
+        onClose={() => setShowSqlModal(false)}
+        title="Room @RawQuery & Parameterized SQL"
+        headerIcon={<Code2 className="w-5 h-5 text-indigo-400" />}
+        maxWidthClass="max-w-2xl"
+        modalId="report_builder_sql_modal"
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-slate-400">
+            Security Rule 2 enforced: Safe parameterized SQL with bind arguments. Protects against SQL injection in Room SQLite.
+          </p>
 
-            <p className="text-xs text-slate-400">
-              Security Rule 2 enforced: Safe parameterized SQL with bind arguments. Protects against SQL injection in Room SQLite.
-            </p>
+          <div className="bg-slate-950 border border-slate-800 rounded-2xl p-4 font-mono text-xs text-emerald-400 whitespace-pre overflow-x-auto">
+            {safeSql.sql}
+          </div>
 
-            <div className="bg-slate-950 border border-slate-800 rounded-2xl p-4 font-mono text-xs text-emerald-400 whitespace-pre overflow-x-auto">
-              {safeSql.sql}
-            </div>
-
-            <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-3 space-y-1">
-              <span className="text-[11px] font-bold text-slate-400 font-mono block">
-                Bind Arguments (Room SupportSQLiteQuery.bindArgs):
-              </span>
-              <div className="font-mono text-xs text-indigo-300">
-                {safeSql.bindArgs.length > 0 ? JSON.stringify(safeSql.bindArgs, null, 2) : '[] (No runtime parameters)'}
-              </div>
+          <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-3 space-y-1">
+            <span className="text-[11px] font-bold text-slate-400 font-mono block">
+              Bind Arguments (Room SupportSQLiteQuery.bindArgs):
+            </span>
+            <div className="font-mono text-xs text-indigo-300">
+              {safeSql.bindArgs.length > 0 ? JSON.stringify(safeSql.bindArgs, null, 2) : '[] (No runtime parameters)'}
             </div>
           </div>
         </div>
-      )}
+      </AppModal>
 
       {/* ==================================================================== */}
       {/* MODAL: SAVE REPORT TEMPLATE */}
       {/* ==================================================================== */}
-      {showSaveModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-4">
-            <div className="flex items-center space-x-2">
-              <Save className="w-5 h-5 text-[#6A4DFF]" />
-              <h3 className="text-base font-black text-white">Save Report Template</h3>
-            </div>
+      <AppModal
+        isOpen={showSaveModal}
+        onClose={() => setShowSaveModal(false)}
+        title="Save Report Template"
+        headerIcon={<Save className="w-5 h-5 text-[#6A4DFF]" />}
+        maxWidthClass="max-w-md"
+        modalId="report_builder_save_template"
+        footer={
+          <div className="flex items-center justify-end space-x-2 w-full">
+            <button
+              type="button"
+              onClick={() => setShowSaveModal(false)}
+              className="px-4 py-2 rounded-xl bg-slate-800 text-slate-400 text-xs font-bold hover:bg-slate-700"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              id="btn-confirm-save-template"
+              onClick={handleSaveTemplateSubmit}
+              className="px-5 py-2 rounded-xl bg-[#6A4DFF] hover:bg-[#583be8] text-white text-xs font-bold shadow-lg shadow-[#6A4DFF]/30"
+            >
+              Save Template
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <div>
+            <label className="text-xs font-bold text-slate-300 block mb-1">Report Name</label>
+            <input
+              type="text"
+              value={reportName}
+              onChange={(e) => setReportName(e.target.value)}
+              placeholder="e.g. Sales by Supplier"
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-[#6A4DFF]"
+            />
+          </div>
 
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">Report Name</label>
-                <input
-                  type="text"
-                  value={reportName}
-                  onChange={(e) => setReportName(e.target.value)}
-                  placeholder="e.g. Sales by Supplier"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-[#6A4DFF]"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">Description</label>
-                <textarea
-                  rows={3}
-                  value={reportDescription}
-                  onChange={(e) => setReportDescription(e.target.value)}
-                  placeholder="Brief explanation of what this report analyzes..."
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-[#6A4DFF]"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end space-x-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowSaveModal(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-400 text-xs font-bold hover:bg-slate-700"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                id="btn-confirm-save-template"
-                onClick={handleSaveTemplateSubmit}
-                className="px-5 py-2 rounded-xl bg-[#6A4DFF] hover:bg-[#583be8] text-white text-xs font-bold shadow-lg shadow-[#6A4DFF]/30"
-              >
-                Save Template
-              </button>
-            </div>
+          <div>
+            <label className="text-xs font-bold text-slate-300 block mb-1">Description</label>
+            <textarea
+              rows={3}
+              value={reportDescription}
+              onChange={(e) => setReportDescription(e.target.value)}
+              placeholder="Brief explanation of what this report analyzes..."
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-[#6A4DFF]"
+            />
           </div>
         </div>
-      )}
+      </AppModal>
 
       {/* ==================================================================== */}
       {/* MODAL: SHARE REPORT & ROLE PERMISSIONS */}
@@ -1433,109 +1422,109 @@ export const UniversalReportBuilder: React.FC<UniversalReportBuilderProps> = ({
       {/* ==================================================================== */}
       {/* MODAL: ADD DYNAMIC TABLE/COLUMN TO DATA DICTIONARY (PART 4 RULE 5) */}
       {/* ==================================================================== */}
-      {showAddColumnModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-4">
-            <div className="flex items-center space-x-2">
-              <Database className="w-5 h-5 text-emerald-400" />
-              <h3 className="text-base font-black text-white">
-                Add Table / Column to Data Dictionary
-              </h3>
-            </div>
-            <p className="text-xs text-slate-400">
-              Extend the system dynamically: Adding new tables and columns to `data_dictionary` immediately exposes them to the No-Code builder without modifying application source code.
-            </p>
+      <AppModal
+        isOpen={showAddColumnModal}
+        onClose={() => setShowAddColumnModal(false)}
+        title="Add Table / Column to Data Dictionary"
+        headerIcon={<Database className="w-5 h-5 text-emerald-400" />}
+        maxWidthClass="max-w-md"
+        modalId="report_builder_add_column"
+        footer={
+          <div className="flex items-center justify-end space-x-2 w-full">
+            <button
+              type="button"
+              onClick={() => setShowAddColumnModal(false)}
+              className="px-4 py-2 rounded-xl bg-slate-800 text-slate-400 text-xs font-bold"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              id="btn-confirm-add-column"
+              onClick={handleAddDataDictionaryColumnSubmit}
+              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+            >
+              Add Column
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-slate-400">
+            Extend the system dynamically: Adding new tables and columns to `data_dictionary` immediately exposes them to the No-Code builder without modifying application source code.
+          </p>
 
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">Table Name</label>
-                <input
-                  type="text"
-                  value={newTableInput}
-                  onChange={(e) => setNewTableInput(e.target.value)}
-                  placeholder="e.g. deliveries or marketing"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-[#6A4DFF]"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">Column Name</label>
-                <input
-                  type="text"
-                  value={newColumnInput}
-                  onChange={(e) => setNewColumnInput(e.target.value)}
-                  placeholder="e.g. channel or tracking_no"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-[#6A4DFF]"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">Display Label</label>
-                <input
-                  type="text"
-                  value={newDisplayNameInput}
-                  onChange={(e) => setNewDisplayNameInput(e.target.value)}
-                  placeholder="e.g. Marketing Channel"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-[#6A4DFF]"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">Data Type</label>
-                <select
-                  value={newTypeInput}
-                  onChange={(e) => setNewTypeInput(e.target.value as any)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-[#6A4DFF]"
-                >
-                  <option value="string">string (Text)</option>
-                  <option value="number">number (Numeric / Currency)</option>
-                  <option value="date">date (Timestamp / Calendar)</option>
-                  <option value="boolean">boolean (True / False)</option>
-                </select>
-              </div>
-
-              <div className="flex items-center space-x-6 pt-1">
-                <label className="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={newIsFilterable}
-                    onChange={(e) => setNewIsFilterable(e.target.checked)}
-                    className="rounded text-[#6A4DFF]"
-                  />
-                  <span>Is Filterable</span>
-                </label>
-                <label className="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={newIsGroupable}
-                    onChange={(e) => setNewIsGroupable(e.target.checked)}
-                    className="rounded text-[#6A4DFF]"
-                  />
-                  <span>Is Groupable</span>
-                </label>
-              </div>
+          <div className="space-y-3">
+            <div>
+              <label className="text-xs font-bold text-slate-300 block mb-1">Table Name</label>
+              <input
+                type="text"
+                value={newTableInput}
+                onChange={(e) => setNewTableInput(e.target.value)}
+                placeholder="e.g. deliveries or marketing"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-[#6A4DFF]"
+              />
             </div>
 
-            <div className="flex items-center justify-end space-x-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowAddColumnModal(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-400 text-xs font-bold"
+            <div>
+              <label className="text-xs font-bold text-slate-300 block mb-1">Column Name</label>
+              <input
+                type="text"
+                value={newColumnInput}
+                onChange={(e) => setNewColumnInput(e.target.value)}
+                placeholder="e.g. channel or tracking_no"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-[#6A4DFF]"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-slate-300 block mb-1">Display Label</label>
+              <input
+                type="text"
+                value={newDisplayNameInput}
+                onChange={(e) => setNewDisplayNameInput(e.target.value)}
+                placeholder="e.g. Marketing Channel"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-[#6A4DFF]"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-slate-300 block mb-1">Data Type</label>
+              <select
+                value={newTypeInput}
+                onChange={(e) => setNewTypeInput(e.target.value as any)}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-[#6A4DFF]"
               >
-                Cancel
-              </button>
-              <button
-                type="button"
-                id="btn-confirm-add-column"
-                onClick={handleAddDataDictionaryColumnSubmit}
-                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
-              >
-                Add Column
-              </button>
+                <option value="string">string (Text)</option>
+                <option value="number">number (Numeric / Currency)</option>
+                <option value="date">date (Timestamp / Calendar)</option>
+                <option value="boolean">boolean (True / False)</option>
+              </select>
+            </div>
+
+            <div className="flex items-center space-x-6 pt-1">
+              <label className="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newIsFilterable}
+                  onChange={(e) => setNewIsFilterable(e.target.checked)}
+                  className="rounded text-[#6A4DFF]"
+                />
+                <span>Is Filterable</span>
+              </label>
+              <label className="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newIsGroupable}
+                  onChange={(e) => setNewIsGroupable(e.target.checked)}
+                  className="rounded text-[#6A4DFF]"
+                />
+                <span>Is Groupable</span>
+              </label>
             </div>
           </div>
         </div>
-      )}
+      </AppModal>
     </div>
   );
 };

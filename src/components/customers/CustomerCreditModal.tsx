@@ -22,6 +22,7 @@ import {
   Check,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { AppModal } from '../ui/AppModal';
 
 interface CustomerCreditModalProps {
   customer: Customer | null;
@@ -127,39 +128,26 @@ export const CustomerCreditModal: React.FC<CustomerCreditModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="bg-slate-900 border border-purple-500/40 rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden text-left flex flex-col max-h-[92vh]">
-        {/* Header */}
-        <div className="p-4 sm:p-5 bg-gradient-to-r from-purple-950/80 via-slate-900 to-indigo-950/80 border-b border-purple-800/40 flex items-center justify-between shrink-0">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-2xl bg-purple-500/20 text-purple-400 border border-purple-500/30 flex items-center justify-center shrink-0">
-              <CreditCard className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-black text-white text-base sm:text-lg">
-                  Customer Credit Terms &amp; Limit
-                </h3>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                  {customer.customerId}
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Authorized credit account management &amp; exposure protection
-              </p>
-            </div>
+    <>
+      <AppModal
+        isOpen={isOpen}
+        onClose={onClose}
+        modalId="customer_credit_modal"
+        maxWidthClass="max-w-lg"
+        title="Customer Credit Terms & Limit"
+        headerMeta={customer.customerId}
+        subtitle="Authorized credit account management & exposure protection"
+        headerIcon={
+          <div className="w-9 h-9 rounded-2xl bg-purple-500/20 text-purple-400 border border-purple-500/30 flex items-center justify-center shrink-0">
+            <CreditCard className="w-5 h-5" />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
+        }
+        headerClassName="bg-gradient-to-r from-purple-950/80 via-slate-900 to-indigo-950/80 border-purple-800/40 text-white"
+        panelClassName="border-purple-500/40 text-left"
+        bodyClassName="flex-1 min-h-0 overflow-y-auto"
+      >
         {/* Body */}
-        <form onSubmit={handleSave} className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+        <form onSubmit={handleSave} className="p-4 sm:p-5 space-y-4 text-xs">
           {/* Customer Overview */}
           <div className="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 flex items-center justify-between">
             <div>
@@ -338,7 +326,7 @@ export const CustomerCreditModal: React.FC<CustomerCreditModalProps> = ({
             </button>
           </div>
         </form>
-      </div>
+      </AppModal>
 
       {/* Supervisor PIN Verification Modal if needed */}
       {showPinModal && (
@@ -356,6 +344,6 @@ export const CustomerCreditModal: React.FC<CustomerCreditModalProps> = ({
           }}
         />
       )}
-    </div>
+    </>
   );
 };

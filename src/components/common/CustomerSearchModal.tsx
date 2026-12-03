@@ -4,6 +4,7 @@ import { getCustomers } from '../../db/roomDatabase';
 import { CustomerRegistrationModal } from '../customers/CustomerRegistrationModal';
 import { Search, UserPlus, Phone, MapPin, User, X, Check, Building2, ChevronRight } from 'lucide-react';
 import { formatDisplayId } from '../../utils/idFormatters';
+import { AppModal } from '../ui/AppModal';
 
 interface CustomerSearchModalProps {
   isOpen: boolean;
@@ -53,27 +54,27 @@ export const CustomerSearchModal: React.FC<CustomerSearchModalProps> = ({
 
   return (
     <>
-      <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn select-none">
-        <div className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden text-slate-100 flex flex-col max-h-[85vh] animate-scaleUp">
-          {/* Header */}
-          <div className="bg-gradient-to-r from-[#6A4DFF] to-[#FF8A00] p-4 text-white flex items-center justify-between">
-            <div className="flex items-center space-x-2.5">
-              <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center">
-                <Building2 className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <h2 className="text-lg font-black tracking-tight">Select Customer</h2>
-                <p className="text-xs text-white/80">Search registered customer database</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-full bg-white/10 hover:bg-white/25 text-white transition"
-            >
-              <X className="w-5 h-5" />
-            </button>
+      <AppModal
+        isOpen={isOpen}
+        onClose={onClose}
+        modalId="customer_search_modal"
+        zIndexClass="z-[60]"
+        maxWidthClass="max-w-lg"
+        title="Select Customer"
+        subtitle="Search registered customer database"
+        headerIcon={
+          <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center">
+            <Building2 className="w-5 h-5 text-white" />
           </div>
+        }
+        headerClassName="bg-gradient-to-r from-[#6A4DFF] to-[#FF8A00] border-white/10 text-white"
+        bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden select-none text-slate-100"
+        footer={
+          <div className="text-center text-[11px] text-slate-500">
+            Total Customers in Room DB: <span className="font-bold text-slate-300 font-mono-num">{customers.length}</span>
+          </div>
+        }
+      >
 
           {/* Search Bar & Quick Register Action */}
           <div className="p-4 border-b border-slate-800 space-y-3 bg-slate-950/40">
@@ -261,12 +262,7 @@ export const CustomerSearchModal: React.FC<CustomerSearchModalProps> = ({
             )}
           </div>
 
-          {/* Footer note */}
-          <div className="p-3 bg-slate-950/60 border-t border-slate-800 text-center text-[11px] text-slate-500">
-            Total Customers in Room DB: <span className="font-bold text-slate-300 font-mono-num">{customers.length}</span>
-          </div>
-        </div>
-      </div>
+      </AppModal>
 
       {/* Embedded Registration Modal if clicked */}
       <CustomerRegistrationModal

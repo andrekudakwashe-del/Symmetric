@@ -24,6 +24,7 @@ import {
 } from '../../db/roomDatabase';
 import { WalletTransferModal } from './WalletTransferModal';
 import { OwnerDrawingModal } from './OwnerDrawingModal';
+import { AppModal } from '../ui/AppModal';
 import {
   Wallet,
   ArrowLeftRight,
@@ -238,42 +239,42 @@ export const WhereIsMyMoneyView: React.FC<WhereIsMyMoneyViewProps> = ({
           <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800/80">
             <span className="text-[10px] text-slate-400 block font-medium">Own Cash Sales</span>
             <span className="text-sm font-black text-emerald-400 font-mono">
-              +${supervisorHandover.ownCashSales.toFixed(2)}
+              +${(Number(supervisorHandover?.ownCashSales) || 0).toFixed(2)}
             </span>
           </div>
 
           <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800/80">
             <span className="text-[10px] text-slate-400 block font-medium">Till Lifts Collected</span>
             <span className="text-sm font-black text-blue-400 font-mono">
-              +${supervisorHandover.tillLiftsCollected.toFixed(2)}
+              +${(Number(supervisorHandover?.tillLiftsCollected) || 0).toFixed(2)}
             </span>
           </div>
 
           <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800/80">
             <span className="text-[10px] text-slate-400 block font-medium">Expenses Paid from Cash</span>
             <span className="text-sm font-black text-rose-400 font-mono">
-              -${supervisorHandover.expensesPaidFromCash.toFixed(2)}
+              -${(Number(supervisorHandover?.expensesPaidFromCash) || 0).toFixed(2)}
             </span>
           </div>
 
           <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800/80">
             <span className="text-[10px] text-slate-400 block font-medium">GRVs Paid from Cash</span>
             <span className="text-sm font-black text-rose-400 font-mono">
-              -${supervisorHandover.grvPaymentsPaidFromCash.toFixed(2)}
+              -${(Number(supervisorHandover?.grvPaymentsPaidFromCash) || 0).toFixed(2)}
             </span>
           </div>
 
           <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800/80">
             <span className="text-[10px] text-slate-400 block font-medium">Owner Drawings / Safe</span>
             <span className="text-sm font-black text-purple-400 font-mono">
-              -${supervisorHandover.ownerDrawingsTaken.toFixed(2)}
+              -${(Number(supervisorHandover?.ownerDrawingsTaken) || 0).toFixed(2)}
             </span>
           </div>
 
           <div className="bg-gradient-to-br from-amber-950/60 to-slate-950 p-3 rounded-2xl border border-amber-500/50 shadow">
             <span className="text-[10px] text-amber-300 block font-bold">Expected Handover Cash</span>
             <span className="text-base font-black text-amber-400 font-mono">
-              ${supervisorHandover.expectedHandoverCash.toFixed(2)}
+              ${(Number(supervisorHandover?.expectedHandoverCash) || 0).toFixed(2)}
             </span>
           </div>
         </div>
@@ -424,7 +425,7 @@ export const WhereIsMyMoneyView: React.FC<WhereIsMyMoneyViewProps> = ({
               <span>Cashier Tills</span>
             </div>
             <div className="text-lg font-black text-white font-mono">
-              ${custodySummary.totalTills.toFixed(2)}
+              ${(Number(custodySummary?.totalTills) || 0).toFixed(2)}
             </div>
             <span className="text-[10px] text-slate-500 block">Registers in operation</span>
           </div>
@@ -435,7 +436,7 @@ export const WhereIsMyMoneyView: React.FC<WhereIsMyMoneyViewProps> = ({
               <span>Branch Safe</span>
             </div>
             <div className="text-lg font-black text-emerald-400 font-mono">
-              ${custodySummary.totalBranchSafes.toFixed(2)}
+              ${(Number(custodySummary?.totalBranchSafes) || 0).toFixed(2)}
             </div>
             <span className="text-[10px] text-slate-500 block">Main store vault</span>
           </div>
@@ -446,7 +447,7 @@ export const WhereIsMyMoneyView: React.FC<WhereIsMyMoneyViewProps> = ({
               <span>Clerk Petty Float</span>
             </div>
             <div className="text-lg font-black text-blue-400 font-mono">
-              ${custodySummary.totalClerkFloats.toFixed(2)}
+              ${(Number(custodySummary?.totalClerkFloats) || 0).toFixed(2)}
             </div>
             <span className="text-[10px] text-slate-500 block">Discretionary imprest</span>
           </div>
@@ -457,7 +458,7 @@ export const WhereIsMyMoneyView: React.FC<WhereIsMyMoneyViewProps> = ({
               <span>Cash In Transit</span>
             </div>
             <div className="text-lg font-black text-amber-400 font-mono">
-              ${custodySummary.totalCashInTransit.toFixed(2)}
+              ${(Number(custodySummary?.totalCashInTransit) || 0).toFixed(2)}
             </div>
             <span className="text-[10px] text-slate-500 block">En route to Bank / HQ</span>
           </div>
@@ -468,7 +469,7 @@ export const WhereIsMyMoneyView: React.FC<WhereIsMyMoneyViewProps> = ({
               <span>HQ Central Vault</span>
             </div>
             <div className="text-lg font-black text-indigo-300 font-mono">
-              ${custodySummary.totalHqSafe.toFixed(2)}
+              ${(Number(custodySummary?.totalHqSafe) || 0).toFixed(2)}
             </div>
             <span className="text-[10px] text-slate-500 block">Owner central reserve</span>
           </div>
@@ -479,7 +480,7 @@ export const WhereIsMyMoneyView: React.FC<WhereIsMyMoneyViewProps> = ({
               <span>Total Liquid Cash</span>
             </div>
             <div className="text-lg font-black text-cyan-300 font-mono">
-              ${custodySummary.grandTotal.toFixed(2)}
+              ${(Number(custodySummary?.grandTotal) || 0).toFixed(2)}
             </div>
             <span className="text-[10px] text-indigo-300 block">All custody points</span>
           </div>
@@ -494,7 +495,7 @@ export const WhereIsMyMoneyView: React.FC<WhereIsMyMoneyViewProps> = ({
                 <span>Active Cash in Transit ({inTransitVouchers.length} dispatch vouchers)</span>
               </div>
               <span className="font-mono text-amber-200">
-                Total: ${custodySummary.totalCashInTransit.toFixed(2)}
+                Total: ${(Number(custodySummary?.totalCashInTransit) || 0).toFixed(2)}
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
@@ -512,7 +513,7 @@ export const WhereIsMyMoneyView: React.FC<WhereIsMyMoneyViewProps> = ({
                     </div>
                   </div>
                   <div className="text-right font-mono font-bold text-amber-400">
-                    ${v.amount.toFixed(2)}
+                    ${(Number(v.amount) || 0).toFixed(2)}
                   </div>
                 </div>
               ))}
@@ -539,7 +540,7 @@ export const WhereIsMyMoneyView: React.FC<WhereIsMyMoneyViewProps> = ({
                     <span className="font-bold text-white block">{g.supplierName}</span>
                     <span className="text-[10px] text-slate-400">{g.grvNumber} • {g.date}</span>
                   </div>
-                  <span className="font-mono font-bold text-rose-400">${g.totalCost.toFixed(2)}</span>
+                  <span className="font-mono font-bold text-rose-400">${(Number(g.totalCost) || 0).toFixed(2)}</span>
                 </div>
               ))}
             </div>
@@ -566,12 +567,12 @@ export const WhereIsMyMoneyView: React.FC<WhereIsMyMoneyViewProps> = ({
                       {t.fromWallet} &rarr; {t.toWallet}
                     </div>
                     <div className="text-[10px] text-slate-400">
-                      By {t.performedByName} • Bank Charge: <span className="text-amber-400 font-bold">${t.bankCharge.toFixed(2)}</span>
+                      By {t.performedByName} • Bank Charge: <span className="text-amber-400 font-bold">${(Number(t.bankCharge) || 0).toFixed(2)}</span>
                     </div>
                   </div>
                   <div className="text-right">
-                    <span className="font-mono font-bold text-emerald-400 block">+${t.amountReceived.toFixed(2)}</span>
-                    <span className="text-[10px] text-slate-500 font-mono">Sent: ${t.amountSent.toFixed(2)}</span>
+                    <span className="font-mono font-bold text-emerald-400 block">+${(Number(t.amountReceived) || 0).toFixed(2)}</span>
+                    <span className="text-[10px] text-slate-500 font-mono">Sent: ${(Number(t.amountSent) || 0).toFixed(2)}</span>
                   </div>
                 </div>
               ))}
@@ -598,7 +599,7 @@ export const WhereIsMyMoneyView: React.FC<WhereIsMyMoneyViewProps> = ({
                     </div>
                   </div>
                   <div className="text-right">
-                    <span className="font-mono font-bold text-rose-400 block">-${d.amount.toFixed(2)}</span>
+                    <span className="font-mono font-bold text-rose-400 block">-${(Number(d.amount) || 0).toFixed(2)}</span>
                     <span className="text-[10px] text-slate-500 font-mono">From: {d.fromWallet}</span>
                   </div>
                 </div>
@@ -628,67 +629,62 @@ export const WhereIsMyMoneyView: React.FC<WhereIsMyMoneyViewProps> = ({
       />
 
       {/* Manual Count Dialog */}
-      {countingWallet && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Scale className="w-4 h-4 text-cyan-400" />
-                <span>Count {countingWallet.wallet.name}</span>
-              </h3>
-              <button
-                type="button"
-                onClick={() => setCountingWallet(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs text-slate-400 block">
-                Enter actual verified balance in {countingWallet.wallet.currency}:
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                value={countedInputVal}
-                onChange={(e) => setCountedInputVal(e.target.value)}
-                placeholder="0.00"
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-base font-mono font-bold text-white focus:outline-none focus:border-cyan-500"
-                autoFocus
-              />
-              <p className="text-[11px] text-slate-400">
-                System expected balance: <strong className="text-white font-mono">{formatWalletVal(countingWallet.expectedBalance, countingWallet.wallet.currency)}</strong>
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setCountingWallet(null)}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
+      <AppModal
+        isOpen={Boolean(countingWallet)}
+        onClose={() => setCountingWallet(null)}
+        title={countingWallet ? `Count ${countingWallet.wallet.name}` : 'Count Wallet'}
+        headerIcon={<Scale className="w-4 h-4 text-cyan-400" />}
+        maxWidthClass="max-w-sm"
+        modalId="where_is_my_money_count_modal"
+        bodyClassName="p-5 space-y-4"
+        footer={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <button
+              type="button"
+              onClick={() => setCountingWallet(null)}
+              className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (countingWallet) {
                   const val = parseFloat(countedInputVal);
                   if (!isNaN(val)) {
                     updateWalletCountedBalance(countingWallet.wallet.id, val);
                     handleRefresh();
                   }
-                  setCountingWallet(null);
-                }}
-                className="px-4 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition shadow"
-              >
-                Save Count
-              </button>
-            </div>
+                }
+                setCountingWallet(null);
+              }}
+              className="px-4 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition shadow"
+            >
+              Save Count
+            </button>
           </div>
-        </div>
-      )}
+        }
+      >
+        {countingWallet && (
+          <div className="space-y-2">
+            <label className="text-xs text-slate-400 block">
+              Enter actual verified balance in {countingWallet.wallet.currency}:
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              value={countedInputVal}
+              onChange={(e) => setCountedInputVal(e.target.value)}
+              placeholder="0.00"
+              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-base font-mono font-bold text-white focus:outline-none focus:border-cyan-500"
+              autoFocus
+            />
+            <p className="text-[11px] text-slate-400">
+              System expected balance: <strong className="text-white font-mono">{formatWalletVal(countingWallet.expectedBalance, countingWallet.wallet.currency)}</strong>
+            </p>
+          </div>
+        )}
+      </AppModal>
     </div>
   );
 };

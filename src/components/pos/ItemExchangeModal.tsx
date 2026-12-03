@@ -27,6 +27,7 @@ import {
 } from '../../db/roomDatabase';
 import { isItemBelowReorderPoint, normalizeStockFields } from '../../utils/inventoryMath';
 import { bluetoothPrinter } from '../../services/bluetoothPrinter';
+import { AppModal } from '../ui/AppModal';
 
 interface ItemExchangeModalProps {
   isOpen: boolean;
@@ -323,33 +324,43 @@ export const ItemExchangeModal: React.FC<ItemExchangeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-slate-900 border border-slate-700 w-full max-w-4xl max-h-[92vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
-        {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-slate-800 bg-slate-950/70 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="p-2.5 rounded-xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/30">
-              <ArrowLeftRight className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <h2 className="text-lg font-bold text-white">Item Exchange Workflow</h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-950 text-emerald-400 border border-emerald-800/60">
-                  Sale Immutable
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Receipt #{invoice.id} • Cashier: {invoice.staffName || 'Till'} • Customer: {invoice.customerName || 'Walk-in'}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      modalId="item_exchange_modal"
+      maxWidthClass="max-w-4xl"
+      title="Item Exchange Workflow"
+      headerMeta="Sale Immutable"
+      subtitle={`Receipt #${invoice.id} • Cashier: ${invoice.staffName || 'Till'} • Customer: ${invoice.customerName || 'Walk-in'}`}
+      headerIcon={
+        <div className="p-2 rounded-xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/30">
+          <ArrowLeftRight className="w-5 h-5" />
         </div>
+      }
+      panelClassName="border-slate-700 text-slate-100"
+      bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
+      footer={
+        !completedRecord ? (
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleProcessExchange}
+              className="py-2.5 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center space-x-2 transition-colors shadow-lg shadow-indigo-600/30"
+            >
+              <ArrowLeftRight className="w-4 h-4" />
+              <span>Confirm & Process Exchange</span>
+            </button>
+          </div>
+        ) : undefined
+      }
+    >
 
         {/* Modal Body */}
         {completedRecord ? (
@@ -830,27 +841,6 @@ export const ItemExchangeModal: React.FC<ItemExchangeModalProps> = ({
           </div>
         )}
 
-        {/* Modal Footer */}
-        {!completedRecord && (
-          <div className="px-6 py-4 border-t border-slate-800 bg-slate-950/70 flex items-center justify-between">
-            <button
-              type="button"
-              onClick={onClose}
-              className="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleProcessExchange}
-              className="py-2.5 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center space-x-2 transition-colors shadow-lg shadow-indigo-600/30"
-            >
-              <ArrowLeftRight className="w-4 h-4" />
-              <span>Confirm & Process Exchange</span>
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+    </AppModal>
   );
 };

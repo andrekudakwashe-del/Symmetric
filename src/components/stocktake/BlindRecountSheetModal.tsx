@@ -12,6 +12,7 @@ import {
 import { StocktakeSession, StocktakeConsolidatedItem, Salesperson } from '../../types';
 import { submitBlindRecountSheet } from '../../db/roomDatabase';
 import { meshSyncService } from '../../services/meshSyncService';
+import { AppModal } from '../ui/AppModal';
 
 interface BlindRecountSheetModalProps {
   session: StocktakeSession;
@@ -125,35 +126,49 @@ export const BlindRecountSheetModal: React.FC<BlindRecountSheetModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
-      <div className="bg-slate-900 border border-purple-700/70 rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden animate-fadeIn">
-        {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-800 bg-gradient-to-r from-purple-950/70 via-slate-900 to-slate-900 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-500/20 border border-purple-500/40 text-purple-300 flex items-center justify-center shrink-0">
-              <EyeOff className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white">Blind Physical Recount Sheet</h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-950 text-purple-300 border border-purple-700 font-mono">
-                  {queuedItems.length} SKU(s) Queued
-                </span>
-              </div>
-              <p className="text-xs text-slate-300 mt-0.5">
-                Strict Blind Verification: Book stock (SOH), unit cost, and variance figures are hidden to prevent stock balancing.
-              </p>
-            </div>
+    <AppModal
+      isOpen={true}
+      onClose={onClose}
+      modalId="blind_recount_sheet_modal"
+      maxWidthClass="max-w-4xl"
+      title="Blind Physical Recount Sheet"
+      headerMeta={`${queuedItems.length} SKU(s) Queued`}
+      subtitle="Strict Blind Verification: Book stock (SOH), unit cost, and variance figures are hidden to prevent stock balancing."
+      headerIcon={
+        <div className="w-9 h-9 rounded-xl bg-purple-500/20 border border-purple-500/40 text-purple-300 flex items-center justify-center shrink-0">
+          <EyeOff className="w-5 h-5" />
+        </div>
+      }
+      headerClassName="bg-gradient-to-r from-purple-950/70 via-slate-900 to-slate-900 border-slate-800 text-white"
+      panelClassName="border-purple-700/70"
+      bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="text-[11px] text-slate-400">
+            Recounter: <strong className="text-white">{currentUser?.name || 'Counter'}</strong> • Original first-pass count remains preserved in audit ledger.
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition"
+            >
+              Pause & Close
+            </button>
+            <button
+              type="submit"
+              form="blind-recount-sheet-form"
+              disabled={queuedItems.length === 0}
+              className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white shadow-lg shadow-purple-900/30 flex items-center gap-2 transition"
+            >
+              <ClipboardCheck className="w-4 h-4" />
+              Submit Blind Recount Sheet ({queuedItems.length})
+            </button>
+          </div>
         </div>
+      }
+    >
 
         {/* Search & Secondary Witness Bar */}
         <div className="px-5 py-3 bg-slate-950/70 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -188,7 +203,7 @@ export const BlindRecountSheetModal: React.FC<BlindRecountSheetModalProps> = ({
         )}
 
         {/* Recount Form Rows */}
-        <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
+        <form id="blind-recount-sheet-form" onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
           <div className="flex-1 overflow-y-auto p-5 space-y-3">
             {filteredItems.map((item) => {
               const upc = Math.max(1, Number(item.unitsPerCase) || 1);
@@ -278,32 +293,7 @@ export const BlindRecountSheetModal: React.FC<BlindRecountSheetModalProps> = ({
             )}
           </div>
 
-          {/* Footer */}
-          <div className="px-5 py-4 border-t border-slate-800 bg-slate-950 flex flex-wrap items-center justify-between gap-3">
-            <div className="text-[11px] text-slate-400">
-              Recounter: <strong className="text-white">{currentUser?.name || 'Counter'}</strong> • Original first-pass count remains preserved in audit ledger.
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition"
-              >
-                Pause & Close
-              </button>
-              <button
-                type="submit"
-                disabled={queuedItems.length === 0}
-                className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white shadow-lg shadow-purple-900/30 flex items-center gap-2 transition"
-              >
-                <ClipboardCheck className="w-4 h-4" />
-                Submit Blind Recount Sheet ({queuedItems.length})
-              </button>
-            </div>
-          </div>
         </form>
-      </div>
-    </div>
+    </AppModal>
   );
 };

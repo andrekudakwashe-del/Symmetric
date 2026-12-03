@@ -36,6 +36,7 @@ import { SyncStatusDot } from '../common/SyncStatusDot';
 import { retrySyncInvoice } from '../../services/googleSheetsSync';
 import { useClockSecurity, isDeviceTimeAutomatic } from '../../utils/clockSecurity';
 import { filterCashierVisibleInvoices } from '../../utils/cashierInvoiceFilter';
+import { AppModal } from '../ui/AppModal';
 
 interface POSOrdersHistoryProps {
   currentUser?: Salesperson | null;
@@ -910,27 +911,17 @@ export const POSOrdersHistory: React.FC<POSOrdersHistoryProps> = ({
       </div>
 
       {/* GET OLDER RECEIPTS MODAL (Supervisors/Managers only) */}
-      {!isCashierBlindMode && showOlderReceiptsModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-5 max-w-md w-full shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center">
-                  <Clock className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-white">Get Older Receipts</h3>
-                  <p className="text-xs text-slate-400">Select date period to load historical receipts</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowOlderReceiptsModal(false)}
-                className="text-slate-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      <AppModal
+        isOpen={!isCashierBlindMode && showOlderReceiptsModal}
+        onClose={() => setShowOlderReceiptsModal(false)}
+        title="Get Older Receipts"
+        subtitle="Select date period to load historical receipts"
+        headerIcon={<Clock className="w-5 h-5 text-amber-300" />}
+        maxWidthClass="max-w-md"
+        zIndexClass="z-[60]"
+        modalId="pos_orders_older_receipts_modal"
+        bodyClassName="p-5 space-y-4"
+      >
 
             <div className="space-y-2">
               {/* Preset 1 (Default): Past 3 Days (Yesterday + 2 more days going backwards) */}
@@ -1042,9 +1033,7 @@ export const POSOrdersHistory: React.FC<POSOrdersHistoryProps> = ({
                 Apply Custom Date Range
               </button>
             </div>
-          </div>
-        </div>
-      )}
+      </AppModal>
 
       {/* RECEIPT VIEW MODAL */}
       {selectedInvoice && (

@@ -9,6 +9,7 @@ import {
 } from '../../db/roomDatabase';
 import { X, UserPlus, Phone, MapPin, User, Check, Sparkles, Hash, Lock, ShieldCheck, AlertTriangle } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { AppModal } from '../ui/AppModal';
 
 interface CustomerRegistrationModalProps {
   isOpen: boolean;
@@ -133,30 +134,24 @@ export const CustomerRegistrationModal: React.FC<CustomerRegistrationModalProps>
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn">
-      <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden text-slate-100 animate-scaleUp max-h-[92vh] flex flex-col">
-        {/* Modal Header */}
-        <div className="bg-gradient-to-r from-[#6A4DFF] to-[#FF8A00] p-4 text-white flex items-center justify-between">
-          <div className="flex items-center space-x-2.5">
-            <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center">
-              <UserPlus className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h2 className="text-lg font-black tracking-tight">Register New Customer</h2>
-              <p className="text-xs text-white/80">Saved offline & synced to Sheet "Customers"</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-full bg-white/10 hover:bg-white/25 text-white transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      modalId="customer_registration_modal"
+      zIndexClass="z-[70]"
+      maxWidthClass="max-w-md"
+      title="Register New Customer"
+      subtitle='Saved offline & synced to Sheet "Customers"'
+      headerIcon={
+        <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center">
+          <UserPlus className="w-5 h-5 text-white" />
         </div>
-
-        {/* Modal Form */}
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto">
+      }
+      headerClassName="bg-gradient-to-r from-[#6A4DFF] to-[#FF8A00] border-white/10 text-white"
+      bodyClassName="flex-1 min-h-0 overflow-y-auto text-slate-100"
+    >
+      {/* Modal Form */}
+      <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {/* Auto Customer ID & Staff Info Pill */}
           <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-950/60 border border-slate-800 text-xs">
             <div className="flex items-center space-x-2 text-slate-300">
@@ -395,8 +390,7 @@ export const CustomerRegistrationModal: React.FC<CustomerRegistrationModalProps>
               <span>{isSubmitting ? 'Saving...' : 'Register Customer'}</span>
             </button>
           </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </AppModal>
   );
 };

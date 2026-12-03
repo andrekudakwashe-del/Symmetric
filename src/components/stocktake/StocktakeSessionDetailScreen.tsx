@@ -38,6 +38,7 @@ import {
   Archive,
   FileEdit,
 } from 'lucide-react';
+import { AppModal } from '../ui/AppModal';
 import {
   StocktakeSession,
   StocktakeSegment,
@@ -2331,17 +2332,14 @@ export const StocktakeSessionDetailScreen: React.FC<StocktakeSessionDetailScreen
 
       {/* Add Segment Modal */}
       {showAddSegmentModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-base font-bold text-white">Add Shop Floor Segment</h3>
-              <button
-                onClick={() => setShowAddSegmentModal(false)}
-                className="text-slate-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => setShowAddSegmentModal(false)}
+          title="Add Shop Floor Segment"
+          maxWidthClass="max-w-md"
+          panelClassName="border-slate-700"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+        >
 
             <form onSubmit={handleAddSegment} className="space-y-3 text-xs">
               <div>
@@ -2400,8 +2398,7 @@ export const StocktakeSessionDetailScreen: React.FC<StocktakeSessionDetailScreen
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </AppModal>
       )}
 
       {/* Discrepancy Recount Modal */}
@@ -2471,21 +2468,15 @@ export const StocktakeSessionDetailScreen: React.FC<StocktakeSessionDetailScreen
 
       {/* Auditor / Leader Unlock Finalized Count Modal */}
       {unlockModalState && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-amber-600/60 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2 text-amber-300 font-bold text-base">
-                <Unlock className="w-5 h-5 text-amber-400" />
-                Unlock Finalized Segment Count
-              </div>
-              <button
-                type="button"
-                onClick={() => setUnlockModalState(null)}
-                className="text-slate-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => setUnlockModalState(null)}
+          title="Unlock Finalized Segment Count"
+          headerIcon={<Unlock className="w-5 h-5 text-amber-400" />}
+          maxWidthClass="max-w-md"
+          panelClassName="border-amber-600/60"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+        >
 
             <form onSubmit={handleConfirmUnlockSegment} className="space-y-3 text-xs">
               <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-300">
@@ -2541,27 +2532,20 @@ export const StocktakeSessionDetailScreen: React.FC<StocktakeSessionDetailScreen
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </AppModal>
       )}
 
       {/* Pause Stocktake Modal */}
       {showPauseModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-amber-600/60 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2 text-amber-300 font-bold text-base">
-                <Pause className="w-5 h-5 text-amber-400" />
-                Pause Active Stocktake
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowPauseModal(false)}
-                className="text-slate-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => setShowPauseModal(false)}
+          title="Pause Active Stocktake"
+          headerIcon={<Pause className="w-5 h-5 text-amber-400" />}
+          maxWidthClass="max-w-md"
+          panelClassName="border-amber-600/60"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+        >
 
             <form onSubmit={handleConfirmPauseSession} className="space-y-3.5 text-xs">
               <p className="text-slate-300">
@@ -2618,27 +2602,20 @@ export const StocktakeSessionDetailScreen: React.FC<StocktakeSessionDetailScreen
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </AppModal>
       )}
 
       {/* Archive / Cancel Stocktake Modal */}
       {showArchiveModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-rose-600/60 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2 text-rose-300 font-bold text-base">
-                <Archive className="w-5 h-5 text-rose-400" />
-                {isDraft ? 'Archive Draft Stocktake' : 'Cancel & Archive Stocktake'}
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowArchiveModal(false)}
-                className="text-slate-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => setShowArchiveModal(false)}
+          title={isDraft ? 'Archive Draft Stocktake' : 'Cancel & Archive Stocktake'}
+          headerIcon={<Archive className="w-5 h-5 text-rose-400" />}
+          maxWidthClass="max-w-md"
+          panelClassName="border-rose-600/60"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+        >
 
             <form onSubmit={handleConfirmArchiveSession} className="space-y-3.5 text-xs">
               <p className="text-slate-300">
@@ -2678,8 +2655,7 @@ export const StocktakeSessionDetailScreen: React.FC<StocktakeSessionDetailScreen
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </AppModal>
       )}
     </div>
   );

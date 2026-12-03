@@ -1,6 +1,21 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { Salesperson, ActiveTab } from '../../types';
-import { isSupervisorOrAbove } from '../../db/roomDatabase';
+import {
+  isSupervisorOrAbove,
+  getActiveBusinessDate,
+  getTodayDateString,
+  getCurrentBranchId,
+} from '../../db/roomDatabase';
+import { useModalBackHandler } from '../../hooks/useModalBackHandler';
+
+type CashBalancingSubTab =
+  | 'form1'
+  | 'form2'
+  | 'form3'
+  | 'form4'
+  | 'where_is_my_money'
+  | 'custody_vouchers'
+  | 'hq_command';
 
 const Form1CashCount = lazy(() =>
   import('./Form1CashCount').then((m) => ({ default: m.Form1CashCount }))
@@ -38,11 +53,13 @@ import {
   ShoppingCart,
   ShieldCheck,
   Landmark,
+  Calendar,
 } from 'lucide-react';
 
 interface CashBalancingModuleProps {
   currentUser: Salesperson;
   initialSubTab?: 'form1' | 'form2' | 'form3' | 'form4' | 'where_is_my_money' | 'custody_vouchers' | 'hq_command';
+  initialDate?: string | null;
   preselectedCustomer?: string | null;
   onNavigateHome: () => void;
   onNavigateToPOS: () => void;
@@ -53,15 +70,62 @@ interface CashBalancingModuleProps {
 export const CashBalancingModule: React.FC<CashBalancingModuleProps> = ({
   currentUser,
   initialSubTab = 'form1',
+  initialDate = null,
   preselectedCustomer,
   onNavigateHome,
   onNavigateToPOS,
   onNavigateToCreditReport,
   onNavigateToDirectGrv,
 }) => {
-  const [subTab, setSubTab] = useState<
-    'form1' | 'form2' | 'form3' | 'form4' | 'where_is_my_money' | 'custody_vouchers' | 'hq_command'
-  >(initialSubTab);
+  const [subTab, setSubTab] = useState<CashBalancingSubTab>(initialSubTab);
+  const [subTabHistory, setSubTabHistory] = useState<CashBalancingSubTab[]>([]);
+
+  const navigateSubTab = (nextTab: CashBalancingSubTab) => {
+    if (nextTab === subTab) return;
+    setSubTabHistory((prev) => [...prev.slice(-14), subTab]);
+    setSubTab(nextTab);
+  };
+
+  // Step backward through internal Cash Balancing sub-tabs before leaving the module
+  useModalBackHandler(
+    subTabHistory.length > 0,
+    () => {
+      setSubTabHistory((prev) => {
+        if (prev.length === 0) return prev;
+        const target = prev[prev.length - 1];
+        setSubTab(target);
+        return prev.slice(0, -1);
+      });
+    },
+    'cash_balancing_subtab'
+  );
+
+  const activeBranchId = getCurrentBranchId() || currentUser?.branchId || currentUser?.branch_id;
+  const [activeBusinessDate, setActiveBusinessDate] = useState<string>(() =>
+    getActiveBusinessDate(activeBranchId)
+  );
+
+  useEffect(() => {
+    const refreshTradingDay = () => {
+      const br = getCurrentBranchId() || currentUser?.branchId || currentUser?.branch_id;
+      setActiveBusinessDate(getActiveBusinessDate(br));
+    };
+    refreshTradingDay();
+    window.addEventListener('saimetric_eod_completed', refreshTradingDay);
+    window.addEventListener('saimetric_closures_updated', refreshTradingDay);
+    window.addEventListener('saimetric_business_day_updated', refreshTradingDay);
+    return () => {
+      window.removeEventListener('saimetric_eod_completed', refreshTradingDay);
+      window.removeEventListener('saimetric_closures_updated', refreshTradingDay);
+      window.removeEventListener('saimetric_business_day_updated', refreshTradingDay);
+    };
+  }, [currentUser?.branchId, currentUser?.branch_id]);
+
+  useEffect(() => {
+    if (initialDate && initialSubTab === 'form4') {
+      setSubTab('form4');
+    }
+  }, [initialDate, initialSubTab]);
 
   const isAdmin =
     currentUser.role === 'Admin' ||
@@ -104,9 +168,24 @@ export const CashBalancingModule: React.FC<CashBalancingModuleProps> = ({
               <Banknote className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-white tracking-tight">
-                Cash Balancing & Reconciliation Module
-              </h1>
+              <div className="flex items-center flex-wrap gap-2">
+                <h1 className="text-lg font-bold text-white tracking-tight">
+                  Cash Balancing & Reconciliation Module
+                </h1>
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-xl border text-[11px] font-mono font-bold ${
+                    activeBusinessDate !== getTodayDateString()
+                      ? 'bg-indigo-500/20 border-indigo-400/40 text-indigo-200'
+                      : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                  }`}
+                >
+                  <Calendar className="w-3 h-3" />
+                  <span>
+                    Trading Day: {activeBusinessDate}
+                    {activeBusinessDate !== getTodayDateString() ? ' (Post-EOD)' : ''}
+                  </span>
+                </span>
+              </div>
               <p className="text-xs text-slate-400">
                 End-of-day drawer counts, cash logs, customer change/credit books, and balancing
               </p>
@@ -134,7 +213,7 @@ export const CashBalancingModule: React.FC<CashBalancingModuleProps> = ({
           <button
             type="button"
             id="subtab-form1"
-            onClick={() => setSubTab('form1')}
+            onClick={() => navigateSubTab('form1')}
             className={`flex items-center space-x-2 p-2.5 rounded-2xl border transition-all text-xs font-bold ${
               subTab === 'form1'
                 ? 'bg-purple-950/80 border-purple-500 text-purple-200 ring-1 ring-purple-500/50 shadow-md'
@@ -151,7 +230,7 @@ export const CashBalancingModule: React.FC<CashBalancingModuleProps> = ({
           <button
             type="button"
             id="subtab-form2"
-            onClick={() => setSubTab('form2')}
+            onClick={() => navigateSubTab('form2')}
             className={`flex items-center space-x-2 p-2.5 rounded-2xl border transition-all text-xs font-bold ${
               subTab === 'form2'
                 ? 'bg-blue-950/80 border-blue-500 text-blue-200 ring-1 ring-blue-500/50 shadow-md'
@@ -168,7 +247,7 @@ export const CashBalancingModule: React.FC<CashBalancingModuleProps> = ({
           <button
             type="button"
             id="subtab-form3"
-            onClick={() => setSubTab('form3')}
+            onClick={() => navigateSubTab('form3')}
             className={`flex items-center space-x-2 p-2.5 rounded-2xl border transition-all text-xs font-bold ${
               subTab === 'form3'
                 ? 'bg-orange-950/80 border-orange-500 text-orange-200 ring-1 ring-orange-500/50 shadow-md'
@@ -186,7 +265,7 @@ export const CashBalancingModule: React.FC<CashBalancingModuleProps> = ({
             type="button"
             id="subtab-form4"
             onClick={() => {
-              if (canAccessSupervisorEOD) setSubTab('form4');
+              if (canAccessSupervisorEOD) navigateSubTab('form4');
             }}
             disabled={!canAccessSupervisorEOD}
             className={`flex items-center space-x-2 p-2.5 rounded-2xl border transition-all text-xs font-bold ${
@@ -208,7 +287,7 @@ export const CashBalancingModule: React.FC<CashBalancingModuleProps> = ({
             <button
               type="button"
               id="subtab-custody-vouchers"
-              onClick={() => setSubTab('custody_vouchers')}
+              onClick={() => navigateSubTab('custody_vouchers')}
               className={`flex items-center space-x-2 p-2.5 rounded-2xl border transition-all text-xs font-bold ${
                 subTab === 'custody_vouchers' || subTab === 'hq_command'
                   ? 'bg-indigo-950/80 border-indigo-500 text-indigo-200 ring-1 ring-indigo-500/50 shadow-md'
@@ -227,7 +306,7 @@ export const CashBalancingModule: React.FC<CashBalancingModuleProps> = ({
             <button
               type="button"
               id="subtab-where-is-my-money"
-              onClick={() => setSubTab('where_is_my_money')}
+              onClick={() => navigateSubTab('where_is_my_money')}
               className={`flex items-center space-x-2 p-2.5 rounded-2xl border transition-all text-xs font-bold ${
                 subTab === 'where_is_my_money'
                   ? 'bg-indigo-950/80 border-indigo-500 text-indigo-200 ring-1 ring-indigo-500/50 shadow-md'
@@ -256,18 +335,20 @@ export const CashBalancingModule: React.FC<CashBalancingModuleProps> = ({
           {subTab === 'form1' && (
             <Form1CashCount
               currentUser={currentUser}
-              onNavigateToCashLog={() => setSubTab('form2')}
+              initialDate={initialDate}
+              onNavigateToCashLog={() => navigateSubTab('form2')}
               onNavigateToHome={onNavigateHome}
-              onNavigateToReconcile={canAccessSupervisorEOD ? () => setSubTab('form4') : undefined}
+              onNavigateToReconcile={canAccessSupervisorEOD ? () => navigateSubTab('form4') : undefined}
             />
           )}
 
           {subTab === 'form2' && (
             <Form2CashLog
               currentUser={currentUser}
-              onNavigateToCashCount={() => setSubTab('form1')}
-              onNavigateToCustomerChange={() => setSubTab('form3')}
-              onNavigateToReconcile={canAccessSupervisorEOD ? () => setSubTab('form4') : undefined}
+              initialDate={initialDate}
+              onNavigateToCashCount={() => navigateSubTab('form1')}
+              onNavigateToCustomerChange={() => navigateSubTab('form3')}
+              onNavigateToReconcile={canAccessSupervisorEOD ? () => navigateSubTab('form4') : undefined}
               onNavigateToHome={onNavigateHome}
               onNavigateToDirectGrv={onNavigateToDirectGrv}
             />
@@ -276,10 +357,11 @@ export const CashBalancingModule: React.FC<CashBalancingModuleProps> = ({
           {subTab === 'form3' && (
             <Form3SalesEntry
               currentUser={currentUser}
+              initialDate={initialDate}
               preselectedCustomer={preselectedCustomer}
-              onNavigateToCashLog={() => setSubTab('form2')}
+              onNavigateToCashLog={() => navigateSubTab('form2')}
               onNavigateToHome={onNavigateHome}
-              onNavigateToReconcile={canAccessSupervisorEOD ? () => setSubTab('form4') : undefined}
+              onNavigateToReconcile={canAccessSupervisorEOD ? () => navigateSubTab('form4') : undefined}
             />
           )}
 
@@ -287,8 +369,9 @@ export const CashBalancingModule: React.FC<CashBalancingModuleProps> = ({
             canAccessSupervisorEOD ? (
               <Form4Reconciliation
                 currentUser={currentUser}
-                onNavigateToCashCount={() => setSubTab('form1')}
-                onNavigateToCustomerChange={() => setSubTab('form3')}
+                initialDate={initialDate}
+                onNavigateToCashCount={() => navigateSubTab('form1')}
+                onNavigateToCustomerChange={() => navigateSubTab('form3')}
                 onNavigateToHome={onNavigateHome}
               />
             ) : (
@@ -307,22 +390,22 @@ export const CashBalancingModule: React.FC<CashBalancingModuleProps> = ({
           {subTab === 'where_is_my_money' && (
             <WhereIsMyMoneyView
               currentUser={currentUser}
-              onNavigateToCustody={() => setSubTab('custody_vouchers')}
+              onNavigateToCustody={() => navigateSubTab('custody_vouchers')}
             />
           )}
 
           {subTab === 'custody_vouchers' && (
             <AccountsClerkVoucherView
               currentUser={currentUser}
-              onOpenOwnerCommand={() => setSubTab('hq_command')}
+              onOpenOwnerCommand={() => navigateSubTab('hq_command')}
             />
           )}
 
           {subTab === 'hq_command' && (
             <OwnerHqCommandCenter
               currentUser={currentUser}
-              onClose={() => setSubTab('custody_vouchers')}
-              onNavigateClerk={() => setSubTab('custody_vouchers')}
+              onClose={() => navigateSubTab('custody_vouchers')}
+              onNavigateClerk={() => navigateSubTab('custody_vouchers')}
             />
           )}
         </Suspense>

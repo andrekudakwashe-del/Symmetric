@@ -27,6 +27,9 @@ import {
   rejectDirectGrv,
   verifySalespersonPin,
   getCurrentBranchId,
+  getActiveBusinessDate,
+  isBusinessDayClosed,
+  getBusinessDayClosureByDate,
 } from '../../db/roomDatabase';
 import {
   issueTillFloat,
@@ -40,6 +43,7 @@ import { downloadCsvFile, retrySyncInvoice } from '../../services/googleSheetsSy
 import { SyncStatusDot } from '../common/SyncStatusDot';
 import { Form2ExpenseModal } from './Form2ExpenseModal';
 import { Form2ExpensesAuditModal } from './Form2ExpensesAuditModal';
+import { AppModal } from '../ui/AppModal';
 import {
   ReceiptText,
   PlusCircle,
@@ -105,6 +109,7 @@ import {
 
 interface Form2CashLogProps {
   currentUser: Salesperson;
+  initialDate?: string | null;
   onNavigateToCashCount?: () => void;
   onNavigateToCustomerChange?: () => void;
   onNavigateToReconcile?: () => void;
@@ -196,6 +201,7 @@ const QUICK_ENTRY_TYPES: QuickEntryType[] = [
 
 export const Form2CashLog: React.FC<Form2CashLogProps> = ({
   currentUser,
+  initialDate = null,
   onNavigateToCashCount,
   onNavigateToCustomerChange,
   onNavigateToReconcile,
@@ -204,13 +210,17 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
 }) => {
   const clockSecurity = useClockSecurity();
   const [securityErrorNotice, setSecurityErrorNotice] = useState<string | null>(null);
+  const activeBranchId = getCurrentBranchId() || currentUser?.branchId || currentUser?.branch_id;
   const today = getTodayDateString();
+  const [activeBusinessDate, setActiveBusinessDate] = useState<string>(() =>
+    getActiveBusinessDate(activeBranchId)
+  );
 
   // View mode: 'spreadsheet' (Daily Sheet Matrix) or 'single' (Quick Add)
   const [activeView, setActiveView] = useState<'spreadsheet' | 'single'>('spreadsheet');
 
   // Sheet configuration state
-  const [sheetDate, setSheetDate] = useState<string>(today);
+  const [sheetDate, setSheetDate] = useState<string>(() => initialDate || getActiveBusinessDate(activeBranchId));
   const [selectedStaffId, setSelectedStaffId] = useState<string>(currentUser.id);
   const rawSalespeople = getSalespeople();
   const salespeople = useMemo(() => {
@@ -257,10 +267,12 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
   const [isExistingSavedSheet, setIsExistingSavedSheet] = useState(false);
   const [isShiftSubmitted, setIsShiftSubmitted] = useState(false);
 
-  const isToday = sheetDate === today;
+  const dayClosure = getBusinessDayClosureByDate(sheetDate, activeBranchId);
+  const isDayClosed = isBusinessDayClosed(sheetDate, activeBranchId);
+  const isToday = sheetDate === activeBusinessDate;
   const isSupervisorOrManager = isSupervisorOrAbove(currentUser.role);
   const isAdmin = currentUser.role === 'Admin' || isSupervisorOrManager;
-  const isEditable = isAdmin || isToday; // Staff can only edit today; Admins can edit any day
+  const isEditable = !isDayClosed && (isAdmin || isToday); // Closed EOD days are strictly locked until Owner reopens
 
   // Dynamic rows state (starts with 2 EcoCash, 2 Cash)
   const [dynamicRows, setDynamicRows] = useState<DynamicSectionRow[]>(INITIAL_DYNAMIC_ROWS);
@@ -426,8 +438,8 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
       );
       if (savedFloatLog && savedFloatLog.in > 0) return savedFloatLog.in;
 
-      // Check if cashier retained an overnight float in their physical cashbox from cash-up
-      const retainedFloat = getCashierRetainedFloat(selectedStaffId, sheetDate) ?? getCashierRetainedFloat(selectedStaffId);
+      // Check if cashier retained an overnight float in their physical cashbox from cash-up (date-scoped so stale floats never leak)
+      const retainedFloat = getCashierRetainedFloat(selectedStaffId, sheetDate, activeBranchId);
       if (retainedFloat !== null && retainedFloat > 0) {
         return retainedFloat;
       }
@@ -454,6 +466,7 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
     const debouncedRefresh = () => {
       if (refreshTimer) clearTimeout(refreshTimer);
       refreshTimer = setTimeout(() => {
+        setActiveBusinessDate(getActiveBusinessDate(activeBranchId));
         setCashCounts(getCashCounts());
         setCashLogs(getCashLogs());
         setDirectGrvs(getDirectGrvs());
@@ -466,6 +479,8 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
     window.addEventListener('saimetric_sales_updated', debouncedRefresh);
     window.addEventListener('saimetric_cash_updated', debouncedRefresh);
     window.addEventListener('saimetric_direct_grvs_updated', debouncedRefresh);
+    window.addEventListener('saimetric_eod_completed', debouncedRefresh);
+    window.addEventListener('saimetric_business_day_updated', debouncedRefresh);
     window.addEventListener('mesh-catchup-completed', debouncedRefresh);
 
     const unsubscribe = subscribeToDatabase(() => {
@@ -478,10 +493,12 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
       window.removeEventListener('saimetric_sales_updated', debouncedRefresh);
       window.removeEventListener('saimetric_cash_updated', debouncedRefresh);
       window.removeEventListener('saimetric_direct_grvs_updated', debouncedRefresh);
+      window.removeEventListener('saimetric_eod_completed', debouncedRefresh);
+      window.removeEventListener('saimetric_business_day_updated', debouncedRefresh);
       window.removeEventListener('mesh-catchup-completed', debouncedRefresh);
       unsubscribe();
     };
-  }, [selectedStaffId, sheetDate]);
+  }, [selectedStaffId, sheetDate, activeBranchId]);
 
   // Direct Procurements derived from cashMovements (supplier_payment), directGrvs, and manual Form 2 Direct Procurement logs
   const derivedProcurements = useMemo(() => {
@@ -768,8 +785,8 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
           let outVal = '';
           if (expTotal > 0) {
             outVal = expTotal.toFixed(2);
-          } else if (matchLog && matchLog.out > 0) {
-            outVal = matchLog.out.toFixed(2);
+          } else if (matchLog && (Number(matchLog.out) || 0) > 0) {
+            outVal = (Number(matchLog.out) || 0).toFixed(2);
           }
 
           let noteVal = '';
@@ -801,7 +818,7 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
         } else {
           // Default fallback
           const initialOut = pt.defaultOut !== '' ? String(pt.defaultOut) : '';
-          const retainedFloat = pt.id === 'float' ? (getCashierRetainedFloat(targetStaffId, targetDate) ?? getCashierRetainedFloat(targetStaffId)) : null;
+          const retainedFloat = pt.id === 'float' ? getCashierRetainedFloat(targetStaffId, targetDate, activeBranchId) : null;
           const initialIn =
             pt.id === 'float'
               ? (retainedFloat !== null && retainedFloat > 0 ? retainedFloat.toFixed(2) : (pt.defaultIn !== '' ? String(pt.defaultIn) : ''))
@@ -1150,7 +1167,7 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
         }
 
         const initialOut = pt.defaultOut !== '' ? String(pt.defaultOut) : '';
-        const retainedFloat = pt.id === 'float' ? (getCashierRetainedFloat(targetStaffId, targetDate) ?? getCashierRetainedFloat(targetStaffId)) : null;
+        const retainedFloat = pt.id === 'float' ? getCashierRetainedFloat(targetStaffId, targetDate, activeBranchId) : null;
         const effectiveFloat = shiftFloatTotal > 0 ? shiftFloatTotal : (retainedFloat !== null && retainedFloat > 0 ? retainedFloat : 0);
         const initialIn =
           pt.id === 'float'
@@ -1445,7 +1462,7 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
         setLedgerRefreshKey((k) => k + 1);
         confetti({ particleCount: 50, spread: 70, origin: { y: 0.6 } });
         setSaveSuccessNotice(
-          `Till Float of $${voucher.amount.toFixed(2)} accepted into register! Added to Live Drawer Balance and Opening Float.`
+          `Till Float of $${(Number(voucher.amount) || 0).toFixed(2)} accepted into register! Added to Live Drawer Balance and Opening Float.`
         );
       } else {
         setPendingFloatPinError(res.message);
@@ -2551,9 +2568,10 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
               {/* Float Adjustment Modal Trigger */}
               <button
                 type="button"
+                disabled={isDayClosed}
                 onClick={handleOpenFloatModal}
-                className="py-1.5 px-3 rounded-xl bg-purple-950/80 hover:bg-purple-900 border border-purple-700/60 text-purple-300 text-xs font-bold flex items-center space-x-1.5 transition active:scale-95 shadow-sm"
-                title="Adjust Opening Float with Supervisor Dual Auth"
+                className="py-1.5 px-3 rounded-xl bg-purple-950/80 hover:bg-purple-900 disabled:opacity-40 disabled:cursor-not-allowed border border-purple-700/60 text-purple-300 text-xs font-bold flex items-center space-x-1.5 transition active:scale-95 shadow-sm"
+                title={isDayClosed ? 'Day closed by Z-Report' : 'Adjust Opening Float with Supervisor Dual Auth'}
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-[#FF8A00]" />
                 <span>Adjust Float</span>
@@ -2562,9 +2580,10 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
               {/* Cash Lift Modal Trigger */}
               <button
                 type="button"
+                disabled={isDayClosed}
                 onClick={() => setIsCashLiftModalOpen(true)}
-                className="py-1.5 px-3 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700/60 text-emerald-300 text-xs font-bold flex items-center space-x-1.5 transition active:scale-95 shadow-sm"
-                title="Record Dual-PIN Cash Lift"
+                className="py-1.5 px-3 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 disabled:opacity-40 disabled:cursor-not-allowed border border-emerald-700/60 text-emerald-300 text-xs font-bold flex items-center space-x-1.5 transition active:scale-95 shadow-sm"
+                title={isDayClosed ? 'Day closed by Z-Report' : 'Record Dual-PIN Cash Lift'}
               >
                 <Banknote className="w-3.5 h-3.5 text-emerald-400" />
                 <span>Record Cash Lift</span>
@@ -2574,7 +2593,26 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
 
           {/* Daily report status badge */}
           <div>
-            {!isEditable ? (
+            {isDayClosed ? (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-rose-950/50 border border-rose-500/40 text-rose-200 text-xs shadow-sm">
+                <div className="flex items-center space-x-2">
+                  <Lock className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span>
+                    <strong>DAY CLOSED (Z-REPORT LOCKED{dayClosure?.zReportNumber ? ` • ${dayClosure.zReportNumber}` : ''}):</strong>{' '}
+                    {sheetDate} has been finalized and sealed. Edits, lifts, and float adjustments are disabled.
+                  </span>
+                </div>
+                {sheetDate !== activeBusinessDate && (
+                  <button
+                    type="button"
+                    onClick={() => setSheetDate(activeBusinessDate)}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shrink-0 transition"
+                  >
+                    Switch to Active Trading Day ({activeBusinessDate})
+                  </button>
+                )}
+              </div>
+            ) : !isEditable ? (
               <div className="flex items-center space-x-2 px-3.5 py-2.5 rounded-2xl bg-amber-950/40 border border-amber-500/30 text-amber-300 text-xs shadow-sm">
                 <Lock className="w-4 h-4 text-amber-400 shrink-0" />
                 <span>
@@ -2617,7 +2655,7 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
                         </span>
                       </div>
                       <h3 className="text-base sm:text-lg font-black text-white mt-1">
-                        Till Float of <span className="text-emerald-400 font-mono">${voucher.amount.toFixed(2)}</span> Awaiting Acceptance
+                        Till Float of <span className="text-emerald-400 font-mono">${(Number(voucher.amount) || 0).toFixed(2)}</span> Awaiting Acceptance
                       </h3>
                       <p className="text-xs text-slate-300 mt-0.5">
                         Issued by Accounts Clerk <strong className="text-white">{voucher.created_by_user_name}</strong> for {voucher.recipient_name || selectedStaff?.name}. Confirm receipt below to accept custody into your register drawer.
@@ -2821,7 +2859,7 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
                                 {pendingFloatVouchers.length > 0 && (
                                   <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-bold flex items-center space-x-1 animate-pulse">
                                     <Coins className="w-2.5 h-2.5 text-emerald-400" />
-                                    <span>${pendingFloatVouchers[0].amount.toFixed(2)} Dispatched • Accept Above</span>
+                                    <span>${(Number(pendingFloatVouchers[0]?.amount) || 0).toFixed(2)} Dispatched • Accept Above</span>
                                   </span>
                                 )}
                               </>
@@ -3431,7 +3469,7 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
                                           <span className="font-mono font-bold text-white mr-2">{g.grvNumber}</span>
                                           <span className="text-slate-300">{g.supplierName}</span>
                                           <span className="text-slate-500 ml-1.5 font-mono">
-                                            (${g.totalCost.toFixed(2)})
+                                            (${(Number(g.totalCost) || 0).toFixed(2)})
                                           </span>
                                         </div>
                                       </div>
@@ -3445,7 +3483,7 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
                                           <div className="flex items-center gap-2">
                                             <span className="text-[10px] px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-amber-400 font-medium">
                                               Paid by:{' '}
-                                              {payers.map((p) => `${p.userName} ($${p.amount.toFixed(2)})`).join(', ') ||
+                                              {payers.map((p) => `${p.userName} ($${(Number(p.amount) || 0).toFixed(2)})`).join(', ') ||
                                                 g.receivedByStaffName ||
                                                 'Other Cashier'}
                                             </span>
@@ -4284,67 +4322,73 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
       </div>
 
       {/* 5. Delete Confirmation Modal */}
-      {deleteConfirmId && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-5 max-w-sm w-full space-y-4 shadow-2xl animate-scaleUp">
-            <div className="flex items-center space-x-3 text-rose-400">
-              <div className="w-10 h-10 rounded-2xl bg-rose-500/20 flex items-center justify-center">
-                <Trash2 className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="text-base font-black text-white">Delete Cash Entry?</h4>
-                <p className="text-xs text-slate-400">Entry ID: {deleteConfirmId}</p>
-              </div>
-            </div>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Are you sure you want to remove this cash log entry from Room DB and queue deletion in Sheet "CashLog"?
-            </p>
-            <div className="flex items-center space-x-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setDeleteConfirmId(null)}
-                className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDeleteEntry(deleteConfirmId)}
-                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg"
-              >
-                Confirm Delete
-              </button>
-            </div>
+      <AppModal
+        isOpen={Boolean(deleteConfirmId)}
+        onClose={() => setDeleteConfirmId(null)}
+        title="Delete Cash Entry?"
+        subtitle={deleteConfirmId ? `Entry ID: ${deleteConfirmId}` : undefined}
+        headerIcon={<Trash2 className="w-5 h-5 text-rose-400" />}
+        maxWidthClass="max-w-sm"
+        modalId="form2_delete_confirm_modal"
+        bodyClassName="p-5 space-y-4"
+        footer={
+          <div className="flex items-center space-x-2 w-full">
+            <button
+              type="button"
+              onClick={() => setDeleteConfirmId(null)}
+              className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => deleteConfirmId && handleDeleteEntry(deleteConfirmId)}
+              className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg"
+            >
+              Confirm Delete
+            </button>
           </div>
-        </div>
-      )}
+        }
+      >
+        <p className="text-xs text-slate-300 leading-relaxed">
+          Are you sure you want to remove this cash log entry from Room DB and queue deletion in Sheet "CashLog"?
+        </p>
+      </AppModal>
 
       {/* 6. Cash Voucher / Receipt Slip Modal */}
-      {selectedVoucher && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-purple-500/40 rounded-3xl p-5 sm:p-6 max-w-md w-full space-y-4 shadow-2xl animate-scaleUp relative">
+      <AppModal
+        isOpen={Boolean(selectedVoucher)}
+        onClose={() => setSelectedVoucher(null)}
+        title="SAIMETRIC CASH VOUCHER"
+        subtitle={selectedVoucher ? (selectedVoucher.in > 0 ? 'OFFICIAL CASH RECEIPT (IN)' : 'OFFICIAL CASH PAYMENT VOUCHER (OUT)') : undefined}
+        headerMeta={selectedVoucher ? selectedVoucher.id : undefined}
+        headerIcon={<FileCheck className="w-5 h-5 text-purple-400" />}
+        maxWidthClass="max-w-md"
+        modalId="form2_cash_voucher_modal"
+        panelClassName="border-purple-500/40"
+        bodyClassName="p-5 sm:p-6 space-y-4"
+        footer={
+          <div className="flex items-center space-x-2 w-full">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center space-x-1.5 transition"
+            >
+              <Printer className="w-3.5 h-3.5 text-purple-400" />
+              <span>Print Voucher</span>
+            </button>
             <button
               type="button"
               onClick={() => setSelectedVoucher(null)}
-              className="absolute top-4 right-4 p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white"
+              className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#6A4DFF] to-[#FF8A00] text-white font-bold text-xs shadow-lg transition"
             >
-              <X className="w-4 h-4" />
+              Done
             </button>
-
-            {/* Voucher Header */}
-            <div className="text-center pb-3 border-b border-slate-800">
-              <div className="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#6A4DFF] to-[#FF8A00] text-white shadow-md mb-2">
-                <FileCheck className="w-5 h-5" />
-              </div>
-              <h3 className="text-lg font-black text-white">SAIMETRIC CASH VOUCHER</h3>
-              <p className="text-[11px] text-purple-300 font-bold uppercase tracking-wider">
-                {selectedVoucher.in > 0 ? 'OFFICIAL CASH RECEIPT (IN)' : 'OFFICIAL CASH PAYMENT VOUCHER (OUT)'}
-              </p>
-              <span className="text-[10px] text-slate-400 font-mono-num block mt-0.5">
-                Voucher ID: {selectedVoucher.id}
-              </span>
-            </div>
-
+          </div>
+        }
+      >
+        {selectedVoucher && (
+          <>
             {/* Voucher Details */}
             <div className="bg-slate-950/80 rounded-2xl p-4 border border-slate-800 space-y-2.5 text-xs">
               <div className="flex justify-between items-center">
@@ -4402,28 +4446,9 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
                 <span>Customer/Payee: ____________</span>
               </div>
             </div>
-
-            {/* Print & Close */}
-            <div className="flex items-center space-x-2 pt-1">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center space-x-1.5 transition"
-              >
-                <Printer className="w-3.5 h-3.5 text-purple-400" />
-                <span>Print Voucher</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedVoucher(null)}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#6A4DFF] to-[#FF8A00] text-white font-bold text-xs shadow-lg transition"
-              >
-                Done
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AppModal>
 
       {/* 7. Exchange Rates & Multi-Currency Policy Modal */}
       <ExchangeRatesModal
@@ -4472,49 +4497,57 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
       />
 
       {/* 9. Cash Lift Voucher Slip View Modal */}
-      {selectedCashLiftToView && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
-          <div className="relative w-full max-w-lg bg-slate-900 border border-slate-700/80 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 my-auto animate-scaleUp text-left">
-            {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shadow-inner">
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-black text-white">Supervisor Cash Lift Voucher</h3>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-xs text-slate-400 font-mono">
-                      Ref: {selectedCashLiftToView.id}
-                    </span>
-                    <SyncStatusDot
-                      isSynced={selectedCashLiftToView.synced}
-                      syncStatus={(selectedCashLiftToView as any).syncStatus}
-                      timestamp={selectedCashLiftToView.timestamp}
-                      invoiceId={selectedCashLiftToView.id}
-                      invoiceType="cash_lift"
-                      targetSheet="CashLifts"
-                      onRetry={async () => {
-                        await retrySyncInvoice(selectedCashLiftToView.id, 'cash_lift');
-                        setSelectedCashLiftToView({
-                          ...selectedCashLiftToView,
-                          synced: true,
-                          syncStatus: 'synced',
-                        });
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedCashLiftToView(null)}
-                className="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
+      <AppModal
+        isOpen={Boolean(selectedCashLiftToView)}
+        onClose={() => setSelectedCashLiftToView(null)}
+        title="Supervisor Cash Lift Voucher"
+        subtitle={selectedCashLiftToView ? `Ref: ${selectedCashLiftToView.id}` : undefined}
+        headerIcon={<ShieldCheck className="w-5 h-5 text-emerald-400" />}
+        headerActions={
+          selectedCashLiftToView ? (
+            <SyncStatusDot
+              isSynced={selectedCashLiftToView.synced}
+              syncStatus={(selectedCashLiftToView as any).syncStatus}
+              timestamp={selectedCashLiftToView.timestamp}
+              invoiceId={selectedCashLiftToView.id}
+              invoiceType="cash_lift"
+              targetSheet="CashLifts"
+              onRetry={async () => {
+                await retrySyncInvoice(selectedCashLiftToView.id, 'cash_lift');
+                setSelectedCashLiftToView({
+                  ...selectedCashLiftToView,
+                  synced: true,
+                  syncStatus: 'synced',
+                });
+              }}
+            />
+          ) : undefined
+        }
+        maxWidthClass="max-w-lg"
+        modalId="form2_cash_lift_slip_modal"
+        bodyClassName="p-5 sm:p-6 space-y-4 text-left"
+        footer={
+          <div className="flex items-center space-x-2 w-full">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center space-x-1.5 transition"
+            >
+              <Printer className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Print Lift Slip</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedCashLiftToView(null)}
+              className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition shadow-lg shadow-emerald-950/50"
+            >
+              Close
+            </button>
+          </div>
+        }
+      >
+        {selectedCashLiftToView && (
+          <>
             {/* Total Amount Badge */}
             <div className="bg-emerald-950/40 border border-emerald-700/50 rounded-2xl p-4 text-center">
               <span className="text-xs font-semibold text-emerald-300 block mb-0.5">
@@ -4609,199 +4642,231 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
                 </div>
               )}
             </div>
-
-            {/* Action Buttons */}
-            <div className="flex items-center space-x-2 pt-2">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center space-x-1.5 transition"
-              >
-                <Printer className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Print Lift Slip</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedCashLiftToView(null)}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition shadow-lg shadow-emerald-950/50"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AppModal>
 
       {/* FLOAT ADJUSTMENT MODAL (SUPERVISOR DUAL PIN) */}
-      {isFloatModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-purple-500/50 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4 animate-scaleUp">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <div className="flex items-center space-x-2">
-                <div className="w-8 h-8 rounded-xl bg-purple-500/20 text-[#FF8A00] flex items-center justify-center">
-                  <ShieldCheck className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-black text-white uppercase tracking-wider">
-                    Supervisor Float Adjustment
-                  </h3>
-                  <p className="text-[10px] text-slate-400">
-                    Dual authentication required to modify drawer float
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsFloatModalOpen(false)}
-                className="text-slate-400 hover:text-white p-1"
-              >
-                <X className="w-4 h-4" />
-              </button>
+      <AppModal
+        isOpen={isFloatModalOpen}
+        onClose={() => setIsFloatModalOpen(false)}
+        title="Supervisor Float Adjustment"
+        subtitle="Dual authentication required to modify drawer float"
+        headerIcon={<ShieldCheck className="w-4 h-4 text-[#FF8A00]" />}
+        maxWidthClass="max-w-md"
+        modalId="form2_float_adjustment_modal"
+        panelClassName="border-purple-500/50"
+        bodyClassName="p-5 sm:p-6 space-y-4"
+      >
+        {floatModalError && (
+          <div className="p-3 bg-rose-950/80 border border-rose-500/50 rounded-xl text-xs text-rose-200">
+            {floatModalError}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmitFloatAdjustment} className="space-y-3.5">
+          <div className="p-3 bg-slate-950/60 rounded-xl border border-slate-800 text-xs space-y-1">
+            <div className="flex justify-between text-slate-400">
+              <span>Cashier / Till:</span>
+              <span className="font-bold text-white">{selectedStaff.name} (#{selectedStaff.id})</span>
             </div>
+            <div className="flex justify-between text-slate-400">
+              <span>Initial Opening Float:</span>
+              <span className="font-mono font-bold text-emerald-300">$20.00</span>
+            </div>
+            <div className="flex justify-between text-slate-400">
+              <span>Current Effective Float:</span>
+              <span className="font-mono font-bold text-purple-300">${(Number(shiftFloatTotal) || 0).toFixed(2)}</span>
+            </div>
+          </div>
 
-            {floatModalError && (
-              <div className="p-3 bg-rose-950/80 border border-rose-500/50 rounded-xl text-xs text-rose-200">
-                {floatModalError}
-              </div>
-            )}
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">
+              Adjustment Amount ($ USD)
+            </label>
+            <div className="relative">
+              <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 font-bold">$</span>
+              <input
+                type="number"
+                step="0.01"
+                required
+                placeholder="e.g. 10.00 or -5.00"
+                value={floatAdjAmount}
+                onChange={(e) => setFloatAdjAmount(e.target.value)}
+                className="w-full pl-7 pr-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white font-mono outline-none focus:border-purple-500"
+              />
+            </div>
+            <p className="text-[10px] text-slate-500 mt-1">
+              Positive number adds float (IN); negative number reduces float (OUT). Opening float is preserved.
+            </p>
+          </div>
 
-            <form onSubmit={handleSubmitFloatAdjustment} className="space-y-3.5">
-              <div className="p-3 bg-slate-950/60 rounded-xl border border-slate-800 text-xs space-y-1">
-                <div className="flex justify-between text-slate-400">
-                  <span>Cashier / Till:</span>
-                  <span className="font-bold text-white">{selectedStaff.name} (#{selectedStaff.id})</span>
-                </div>
-                <div className="flex justify-between text-slate-400">
-                  <span>Initial Opening Float:</span>
-                  <span className="font-mono font-bold text-emerald-300">$20.00</span>
-                </div>
-                <div className="flex justify-between text-slate-400">
-                  <span>Current Effective Float:</span>
-                  <span className="font-mono font-bold text-purple-300">${(Number(shiftFloatTotal) || 0).toFixed(2)}</span>
-                </div>
-              </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">
+              Reason / Purpose
+            </label>
+            <input
+              type="text"
+              required
+              placeholder="e.g. Additional change notes supplied"
+              value={floatAdjReason}
+              onChange={(e) => setFloatAdjReason(e.target.value)}
+              className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-purple-500"
+            />
+          </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">
-                  Adjustment Amount ($ USD)
-                </label>
-                <div className="relative">
-                  <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 font-bold">$</span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    placeholder="e.g. 10.00 or -5.00"
-                    value={floatAdjAmount}
-                    onChange={(e) => setFloatAdjAmount(e.target.value)}
-                    className="w-full pl-7 pr-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white font-mono outline-none focus:border-purple-500"
-                  />
-                </div>
-                <p className="text-[10px] text-slate-500 mt-1">
-                  Positive number adds float (IN); negative number reduces float (OUT). Opening float is preserved.
-                </p>
-              </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">
+              Authorizing Supervisor
+            </label>
+            <select
+              value={floatSupervisorId}
+              onChange={(e) => setFloatSupervisorId(e.target.value)}
+              className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-purple-500"
+            >
+              {salespeople.map((sp, idx) => (
+                <option key={`${sp.id}-${idx}`} value={sp.id}>
+                  {sp.name} ({sp.role || 'Staff'} - #{sp.id})
+                </option>
+              ))}
+            </select>
+          </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">
-                  Reason / Purpose
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Additional change notes supplied"
-                  value={floatAdjReason}
-                  onChange={(e) => setFloatAdjReason(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-purple-500"
-                />
-              </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">
+              Supervisor 4-Digit PIN
+            </label>
+            <input
+              type="password"
+              maxLength={4}
+              required
+              placeholder="••••"
+              value={floatSupervisorPin}
+              onChange={(e) => setFloatSupervisorPin(e.target.value)}
+              className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-base text-center tracking-widest text-white font-mono outline-none focus:border-purple-500"
+            />
+          </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">
-                  Authorizing Supervisor
-                </label>
-                <select
-                  value={floatSupervisorId}
-                  onChange={(e) => setFloatSupervisorId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-purple-500"
-                >
-                  {salespeople.map((sp, idx) => (
-                    <option key={`${sp.id}-${idx}`} value={sp.id}>
-                      {sp.name} ({sp.role || 'Staff'} - #{sp.id})
-                    </option>
-                  ))}
-                </select>
-              </div>
+          <div className="flex space-x-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setIsFloatModalOpen(false)}
+              className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="flex-1 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition shadow-lg shadow-purple-950/50 flex items-center justify-center space-x-1"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Authorize &amp; Save</span>
+            </button>
+          </div>
+        </form>
+      </AppModal>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">
-                  Supervisor 4-Digit PIN
-                </label>
-                <input
-                  type="password"
-                  maxLength={4}
-                  required
-                  placeholder="••••"
-                  value={floatSupervisorPin}
-                  onChange={(e) => setFloatSupervisorPin(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-base text-center tracking-widest text-white font-mono outline-none focus:border-purple-500"
-                />
-              </div>
-
-              <div className="flex space-x-2 pt-2">
+      {/* RECORDED DIRECT PROCUREMENT VOUCHER DETAILS MODAL */}
+      <AppModal
+        isOpen={Boolean(viewingProcurementGrv)}
+        onClose={() => setViewingProcurementGrv(null)}
+        title="Recorded Direct Procurement"
+        headerMeta={viewingProcurementGrv?.grvNumber}
+        subtitle={
+          viewingProcurementGrv
+            ? `Voucher Date: ${viewingProcurementGrv.date} • Supplier: ${viewingProcurementGrv.supplierName}`
+            : undefined
+        }
+        headerIcon={<Truck className="w-5 h-5 text-amber-400" />}
+        maxWidthClass="max-w-2xl"
+        modalId="form2_direct_procurement_detail_modal"
+        panelClassName="border-amber-500/40"
+        headerClassName="bg-gradient-to-r from-amber-950/80 via-slate-900 to-slate-900 border-b border-amber-800/40"
+        bodyClassName="p-4 sm:p-5 space-y-4 text-xs"
+        footerClassName="p-4 bg-slate-950 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3"
+        footer={
+          viewingProcurementGrv ? (
+            <>
+              <div className="flex items-center space-x-2">
                 <button
                   type="button"
-                  onClick={() => setIsFloatModalOpen(false)}
-                  className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition"
+                  onClick={() => setViewingProcurementGrv(null)}
+                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition"
                 >
-                  Cancel
+                  Close
                 </button>
-                <button
-                  type="submit"
-                  className="flex-1 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition shadow-lg shadow-purple-950/50 flex items-center justify-center space-x-1"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Authorize &amp; Save</span>
-                </button>
+                {onNavigateToDirectGrv && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const id = viewingProcurementGrv.id;
+                      setViewingProcurementGrv(null);
+                      onNavigateToDirectGrv(id);
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs transition flex items-center space-x-1.5"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Open in Direct GRV Hub</span>
+                  </button>
+                )}
               </div>
-            </form>
-          </div>
-        </div>
-      )}
-      {/* RECORDED DIRECT PROCUREMENT VOUCHER DETAILS MODAL */}
-      {viewingProcurementGrv && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="bg-slate-900 border border-amber-500/40 rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-            {/* Modal Header */}
-            <div className="p-4 sm:p-5 bg-gradient-to-r from-amber-950/80 via-slate-900 to-slate-900 border-b border-amber-800/40 flex items-center justify-between">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
-                  <Truck className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-black text-white text-base sm:text-lg flex items-center gap-2">
-                    <span>Recorded Direct Procurement</span>
-                    <span className="text-xs px-2 py-0.5 rounded-full font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                      {viewingProcurementGrv.grvNumber}
-                    </span>
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    Voucher Date: <strong className="text-slate-200">{viewingProcurementGrv.date}</strong> • Supplier:{' '}
-                    <strong className="text-amber-200">{viewingProcurementGrv.supplierName}</strong>
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setViewingProcurementGrv(null)}
-                className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
 
-            {/* Modal Body */}
-            <div className="p-4 sm:p-5 space-y-4 overflow-y-auto text-xs">
+              {(isAdmin || currentUser.role === 'SUPERVISOR' || currentUser.role === 'MANAGER' || (currentUser.role as string) === 'super_admin' || currentUser.role === 'OWNER') && (
+                <div className="flex items-center space-x-2 w-full sm:w-auto justify-end flex-wrap gap-2">
+                  {viewingProcurementGrv.status !== 'REJECTED' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const reason = window.prompt(
+                          `Reason for rejecting Direct Delivery Voucher ${viewingProcurementGrv.grvNumber}? This will reverse the $${(Number(viewingProcurementGrv.totalCost) || 0).toFixed(2)} payout back into the cashier's drawer and Form 2:`
+                        );
+                        if (reason !== null && reason.trim()) {
+                          const res = rejectDirectGrv(viewingProcurementGrv.id, currentUser.id, currentUser.name, reason.trim());
+                          if (res.success) {
+                            setViewingProcurementGrv(null);
+                            loadSheetDataForStaffAndDate(sheetDate, selectedStaffId);
+                            setLedgerRefreshKey((k) => k + 1);
+                            setSaveSuccessNotice(`Voucher ${viewingProcurementGrv.grvNumber} rejected and refunded into cashier's drawer.`);
+                          } else {
+                            alert(res.message);
+                          }
+                        }
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 font-bold text-xs transition flex items-center space-x-1.5"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Reject & Return to Drawer</span>
+                    </button>
+                  )}
+
+                  {viewingProcurementGrv.status !== 'APPROVED' && viewingProcurementGrv.status !== 'REJECTED' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = approveDirectGrv(viewingProcurementGrv.id, currentUser.id, currentUser.name);
+                        if (res.success) {
+                          setViewingProcurementGrv(null);
+                          loadSheetDataForStaffAndDate(sheetDate, selectedStaffId);
+                          setLedgerRefreshKey((k) => k + 1);
+                          setSaveSuccessNotice(`Voucher ${viewingProcurementGrv.grvNumber} APPROVED! Stock updated and cashier procurement confirmed.`);
+                        } else {
+                          alert(res.message);
+                        }
+                      }}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs transition flex items-center space-x-1.5 shadow-md active:scale-95"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Approve Voucher</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
+          ) : undefined
+        }
+      >
+        {viewingProcurementGrv && (
+          <>
               {/* Status Banner */}
               <div className={`p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
                 viewingProcurementGrv.status === 'APPROVED'
@@ -4885,10 +4950,10 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
                             {!item.quantityCases && !item.quantitySingles ? item.quantity : ''}
                           </td>
                           <td className="py-2 px-2 text-right font-mono-num text-slate-300">
-                            ${(item.costPrice ?? 0).toFixed(2)}
+                            ${(Number(item.costPrice) || 0).toFixed(2)}
                           </td>
                           <td className="py-2 px-3 text-right font-mono-num font-bold text-amber-300">
-                            ${(item.lineTotal ?? ((item.costPrice ?? 0) * (item.quantity ?? 0))).toFixed(2)}
+                            ${(Number(item.lineTotal ?? ((Number(item.costPrice) || 0) * (Number(item.quantity) || 0))) || 0).toFixed(2)}
                           </td>
                         </tr>
                       ))}
@@ -4897,7 +4962,7 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
                       <tr>
                         <td colSpan={4} className="py-2 px-3 text-right text-slate-400">Total Voucher Cost:</td>
                         <td className="py-2 px-3 text-right font-mono-num text-amber-400 text-sm">
-                          ${(viewingProcurementGrv.totalCost ?? 0).toFixed(2)}
+                          ${(Number(viewingProcurementGrv.totalCost) || 0).toFixed(2)}
                         </td>
                       </tr>
                     </tfoot>
@@ -4929,7 +4994,7 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
                             viewingProcurementGrv.status === 'REJECTED' ? 'line-through text-slate-500' : 'text-rose-400'
                           }`}
                         >
-                          -${(p.amount ?? 0).toFixed(2)}
+                          -${(Number(p.amount) || 0).toFixed(2)}
                         </span>
                         <span
                           className={`text-[10px] block font-mono ${
@@ -4957,89 +5022,9 @@ export const Form2CashLog: React.FC<Form2CashLogProps> = ({
                   {viewingProcurementGrv.notes}
                 </div>
               )}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="p-4 bg-slate-950 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
-              <div className="flex items-center space-x-2">
-                <button
-                  type="button"
-                  onClick={() => setViewingProcurementGrv(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition"
-                >
-                  Close
-                </button>
-                {onNavigateToDirectGrv && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const id = viewingProcurementGrv.id;
-                      setViewingProcurementGrv(null);
-                      onNavigateToDirectGrv(id);
-                    }}
-                    className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs transition flex items-center space-x-1.5"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    <span>Open in Direct GRV Hub</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Supervisor / Admin Immediate Voucher Actions */}
-              {(isAdmin || currentUser.role === 'SUPERVISOR' || currentUser.role === 'MANAGER' || (currentUser.role as string) === 'super_admin' || currentUser.role === 'OWNER') && (
-                <div className="flex items-center space-x-2 w-full sm:w-auto justify-end flex-wrap gap-2">
-                  {viewingProcurementGrv.status !== 'REJECTED' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const reason = window.prompt(
-                          `Reason for rejecting Direct Delivery Voucher ${viewingProcurementGrv.grvNumber}? This will reverse the $${viewingProcurementGrv.totalCost.toFixed(2)} payout back into the cashier's drawer and Form 2:`
-                        );
-                        if (reason !== null && reason.trim()) {
-                          const res = rejectDirectGrv(viewingProcurementGrv.id, currentUser.id, currentUser.name, reason.trim());
-                          if (res.success) {
-                            setViewingProcurementGrv(null);
-                            loadSheetDataForStaffAndDate(sheetDate, selectedStaffId);
-                            setLedgerRefreshKey((k) => k + 1);
-                            setSaveSuccessNotice(`Voucher ${viewingProcurementGrv.grvNumber} rejected and refunded into cashier's drawer.`);
-                          } else {
-                            alert(res.message);
-                          }
-                        }
-                      }}
-                      className="px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 font-bold text-xs transition flex items-center space-x-1.5"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                      <span>Reject & Return to Drawer</span>
-                    </button>
-                  )}
-
-                  {viewingProcurementGrv.status !== 'APPROVED' && viewingProcurementGrv.status !== 'REJECTED' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const res = approveDirectGrv(viewingProcurementGrv.id, currentUser.id, currentUser.name);
-                        if (res.success) {
-                          setViewingProcurementGrv(null);
-                          loadSheetDataForStaffAndDate(sheetDate, selectedStaffId);
-                          setLedgerRefreshKey((k) => k + 1);
-                          setSaveSuccessNotice(`Voucher ${viewingProcurementGrv.grvNumber} APPROVED! Stock updated and cashier procurement confirmed.`);
-                        } else {
-                          alert(res.message);
-                        }
-                      }}
-                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs transition flex items-center space-x-1.5 shadow-md active:scale-95"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Approve Voucher</span>
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AppModal>
     </div>
   );
 };

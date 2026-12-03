@@ -1,24 +1,16 @@
 import React, { useState } from 'react';
 import {
   Truck,
-  X,
-  Phone,
-  Mail,
-  MapPin,
   Calendar,
-  DollarSign,
   FileText,
-  Boxes,
   Plus,
   Printer,
-  ChevronRight,
-  ExternalLink,
-  Edit3,
   Receipt,
   Sparkles,
 } from 'lucide-react';
 import { Supplier, SupplierInvoiceVoucher } from '../../types';
 import { getSupplierInvoices, getSupplierStats } from '../../db/roomDatabase';
+import { AppModal } from '../ui/AppModal';
 
 interface SupplierDetailsModalProps {
   supplier: Supplier | null;
@@ -42,51 +34,50 @@ export const SupplierDetailsModal: React.FC<SupplierDetailsModalProps> = ({
   const invoices = getSupplierInvoices(supplier.supplierId);
   const stats = getSupplierStats(supplier.supplierId);
 
+  const subtitleParts = [supplier.category, supplier.city, supplier.paymentTerms].filter(Boolean);
+
   return (
-    <div
-      id="modal-supplier-details"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto"
-    >
-      <div className="bg-slate-850 border border-slate-700 rounded-2xl w-full max-w-3xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 my-8">
-        {/* Header */}
-        <div className="p-6 bg-slate-800 border-b border-slate-700 flex items-start justify-between">
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-blue-500/20 border border-blue-500/30 flex items-center justify-center text-blue-400 font-bold shrink-0">
-              <Truck className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-xl font-bold text-white">{supplier.name}</h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-blue-900/60 text-blue-300 border border-blue-700/50">
-                  {supplier.supplierId}
-                </span>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                    supplier.status === 'Active'
-                      ? 'bg-emerald-900/60 text-emerald-300 border border-emerald-700/50'
-                      : 'bg-slate-700 text-slate-300'
-                  }`}
-                >
-                  {supplier.status || 'Active'}
-                </span>
-              </div>
-              <p className="text-xs text-slate-400 mt-1 flex items-center gap-3">
-                <span>{supplier.category}</span>
-                {supplier.city && <span>• {supplier.city}</span>}
-                {supplier.paymentTerms && <span>• {supplier.paymentTerms}</span>}
-              </p>
-            </div>
-          </div>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={supplier.name}
+      headerMeta={`${supplier.supplierId} • ${supplier.status || 'Active'}`}
+      subtitle={subtitleParts.join(' • ')}
+      maxWidthClass="max-w-3xl"
+      modalId="supplier_details_modal"
+      panelClassName="bg-slate-850 border-slate-700"
+      bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
+      headerIcon={
+        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-blue-500/20 border border-blue-500/30 flex items-center justify-center text-blue-400 font-bold">
+          <Truck className="w-5 h-5" />
+        </div>
+      }
+      footer={
+        <div className="flex items-center justify-between gap-2">
           <button
+            type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-slate-700 transition-colors"
+            className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 bg-slate-700 hover:bg-slate-600 transition-colors"
           >
-            <X className="w-5 h-5" />
+            Close
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onCreateGRNForSupplier(supplier.name);
+            }}
+            className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 transition-all shadow flex items-center gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            Receive Invoice for {supplier.name}
           </button>
         </div>
-
+      }
+    >
+      <div id="modal-supplier-details" className="flex-1 min-h-0 flex flex-col overflow-hidden">
         {/* Quick Stats Banner */}
-        <div className="grid grid-cols-3 gap-px bg-slate-750 border-b border-slate-700 p-4">
+        <div className="grid grid-cols-3 gap-px bg-slate-750 border-b border-slate-700 p-4 shrink-0">
           <div className="text-center px-4">
             <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block">
               Total Purchases
@@ -114,10 +105,10 @@ export const SupplierDetailsModal: React.FC<SupplierDetailsModalProps> = ({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex border-b border-slate-700 bg-slate-800/60 px-6">
+        <div className="flex border-b border-slate-700 bg-slate-800/60 px-4 sm:px-6 shrink-0 overflow-x-auto">
           <button
             onClick={() => setActiveTab('invoices')}
-            className={`py-3 px-4 text-xs font-bold border-b-2 flex items-center gap-2 transition-colors ${
+            className={`py-3 px-4 text-xs font-bold border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap ${
               activeTab === 'invoices'
                 ? 'border-blue-500 text-blue-400'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -128,7 +119,7 @@ export const SupplierDetailsModal: React.FC<SupplierDetailsModalProps> = ({
           </button>
           <button
             onClick={() => setActiveTab('profile')}
-            className={`py-3 px-4 text-xs font-bold border-b-2 flex items-center gap-2 transition-colors ${
+            className={`py-3 px-4 text-xs font-bold border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap ${
               activeTab === 'profile'
                 ? 'border-blue-500 text-blue-400'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -140,7 +131,7 @@ export const SupplierDetailsModal: React.FC<SupplierDetailsModalProps> = ({
         </div>
 
         {/* Content Body */}
-        <div className="p-6 max-h-[480px] overflow-y-auto">
+        <div className="p-4 sm:p-6 flex-1 min-h-0 overflow-y-auto">
           {activeTab === 'invoices' ? (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
@@ -304,27 +295,7 @@ export const SupplierDetailsModal: React.FC<SupplierDetailsModalProps> = ({
             </div>
           )}
         </div>
-
-        {/* Footer */}
-        <div className="p-4 bg-slate-800 border-t border-slate-700 flex items-center justify-between">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 bg-slate-700 hover:bg-slate-600 transition-colors"
-          >
-            Close
-          </button>
-          <button
-            onClick={() => {
-              onClose();
-              onCreateGRNForSupplier(supplier.name);
-            }}
-            className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 transition-all shadow flex items-center gap-2"
-          >
-            <Plus className="w-4 h-4" />
-            Receive Invoice for {supplier.name}
-          </button>
-        </div>
       </div>
-    </div>
+    </AppModal>
   );
 };

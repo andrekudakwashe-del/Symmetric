@@ -9,13 +9,8 @@ import {
 } from '../../db/roomDatabase';
 import { downloadCsvFile } from '../../services/googleSheetsSync';
 import {
-  Users,
   UserPlus,
   Shield,
-  User,
-  Phone,
-  KeyRound,
-  X,
   Check,
   Edit2,
   Power,
@@ -24,6 +19,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { AppModal } from '../ui/AppModal';
 
 interface SalespersonManagementModalProps {
   isOpen: boolean;
@@ -156,32 +152,22 @@ export const SalespersonManagementModal: React.FC<SalespersonManagementModalProp
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-fadeIn select-none">
-      <div className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden text-slate-100 flex flex-col max-h-[88vh] animate-scaleUp">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-[#6A4DFF] to-[#FF8A00] p-4 sm:p-5 text-white flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center">
-              <Shield className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h2 className="text-lg font-black tracking-tight">Admin: Salespeople Management</h2>
-              <p className="text-xs text-white/80">
-                DATABASE 1 • Add, Edit & Deactivate Sales Personnel (Starting ID 001)
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-full bg-white/10 hover:bg-white/25 text-white transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Admin: Salespeople Management"
+      subtitle="DATABASE 1 • Add, Edit & Deactivate Sales Personnel (Starting ID 001)"
+      maxWidthClass="max-w-2xl"
+      modalId="salesperson_management_modal"
+      headerClassName="bg-gradient-to-r from-[#6A4DFF] to-[#FF8A00] border-white/15 text-white"
+      panelClassName="text-slate-100 select-none"
+      bodyClassName="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4"
+      headerIcon={
+        <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center">
+          <Shield className="w-5 h-5 text-white" />
         </div>
-
-        {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+      }
+    >
           {/* Top Actions */}
           <div className="flex items-center justify-between">
             <button
@@ -416,8 +402,6 @@ export const SalespersonManagementModal: React.FC<SalespersonManagementModalProp
               );
             })}
           </div>
-        </div>
-      </div>
-    </div>
+    </AppModal>
   );
 };

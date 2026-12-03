@@ -19,6 +19,9 @@ import {
   getAllCashTransfers,
   saveCashTransfer,
   addCashLog,
+  updateCashLog,
+  deleteCashLog,
+  getRawStoredCashLogs,
   addAuditLog,
   getCurrentCompanyId,
   getCurrentBranchId,
@@ -41,6 +44,8 @@ import {
   notifyListeners,
   reconcileCashAccountsFromTransfers,
   isRecordInBranchScope,
+  addDaysToDateString,
+  getActiveBusinessDate,
   STORAGE_KEYS,
 } from '../db/roomDatabase';
 import {
@@ -49,7 +54,7 @@ import {
   saveAllGoodsReceivedNotes,
 } from '../db/goodsReceivedNotes';
 import { adjustWalletBalance } from './walletService';
-import { addMovement, getMovements, getShiftId } from '../db/cashLedger';
+import { addMovement, updateMovement, deleteMovement, getAllMovements, getMovements, getShiftId } from '../db/cashLedger';
 import { toDateStringSafe } from '../utils/dateUtils';
 
 // Standard default threshold for Owner PIN approval on supplier payments
@@ -1081,7 +1086,10 @@ export const STORAGE_KEYS_RETAINED_FLOATS = 'saimetric_cashier_retained_floats';
 export interface CashierRetainedFloatRecord {
   cashierId: string;
   cashierName?: string;
-  date: string; // YYYY-MM-DD
+  branchId?: string;
+  companyId?: string;
+  fromDate?: string; // Business date the float was retained from
+  date: string; // Target next business date (YYYY-MM-DD) this opening float applies to
   amount: number;
   updatedAt: string;
 }
@@ -1090,19 +1098,136 @@ export const getAllRetainedFloats = (): CashierRetainedFloatRecord[] => {
   return getStored<CashierRetainedFloatRecord[]>(STORAGE_KEYS_RETAINED_FLOATS, []);
 };
 
+/**
+ * Idempotently synchronize a cashier's carried-over retained float into BOTH:
+ * 1) Form 2 CashLog (`FLOAT-CARRY-...`) — synced to Google Sheets & Local Hub
+ * 2) Cash Ledger (`MOV-CARRY-...`, type `opening_float`) — synced over Local Hub so Live Drawer,
+ *    Form 2, and Form 4 (`calculateForm4`) automatically see the exact opening float on `targetDate`
+ *    across EVERY device without manual re-entry.
+ * Passing `amount === 0` explicitly clears any stale carryover entry for `targetDate`.
+ */
+export const syncRetainedFloatCarryoverToLedger = (params: {
+  cashierId: string;
+  cashierName: string;
+  fromDate: string;
+  targetDate: string;
+  amount: number;
+  branchId?: string;
+  companyId?: string;
+}): void => {
+  const resolvedBranch = params.branchId || getCurrentBranchId() || 'BR-MAIN';
+  const resolvedCompany = params.companyId || getCurrentCompanyId() || 'COMP-001';
+  const cleanAmt = Math.max(0, Math.round((Number(params.amount) || 0) * 100) / 100);
+  const normTarget = toDateStringSafe(params.targetDate) || params.targetDate;
+  const normFrom = toDateStringSafe(params.fromDate) || params.fromDate;
+
+  const carryLogId = `FLOAT-CARRY-${resolvedBranch}-${params.cashierId}-${normTarget}`;
+  const carryMovId = `MOV-CARRY-${resolvedBranch}-${params.cashierId}-${normTarget}`;
+  const carryRef = `CARRYOVER-${normFrom}-TO-${normTarget}`;
+  const noteText = `Opening float carried over from ${normFrom} EOD cashbox ($${cleanAmt.toFixed(2)})`;
+
+  const existingLog = getRawStoredCashLogs().find((l) => l.id === carryLogId);
+  const existingMov = getAllMovements().find((m) => m.id === carryMovId);
+
+  if (cleanAmt > 0) {
+    if (existingLog) {
+      updateCashLog(carryLogId, {
+        in: cleanAmt,
+        out: 0,
+        description: 'Opening Float (EOD Carryover)',
+        notes: noteText,
+        date: normTarget,
+        branchId: resolvedBranch,
+        branch_id: resolvedBranch,
+        companyId: resolvedCompany,
+        company_id: resolvedCompany,
+      });
+    } else {
+      addCashLog({
+        id: carryLogId,
+        date: normTarget,
+        timestamp: new Date().toISOString(),
+        staffId: params.cashierId,
+        staffName: params.cashierName || 'Cashier',
+        line: 'Float',
+        category: 'Float',
+        description: 'Opening Float (EOD Carryover)',
+        in: cleanAmt,
+        out: 0,
+        reference: carryRef,
+        notes: noteText,
+        companyId: resolvedCompany,
+        company_id: resolvedCompany,
+        branchId: resolvedBranch,
+        branch_id: resolvedBranch,
+      });
+    }
+
+    if (existingMov) {
+      updateMovement(carryMovId, {
+        amount: cleanAmt,
+        status: 'approved',
+        affectsDrawer: true,
+        notes: noteText,
+      });
+    } else {
+      addMovement({
+        id: carryMovId,
+        date: normTarget,
+        timestamp: new Date().toISOString(),
+        staffId: params.cashierId,
+        staffName: params.cashierName || 'Cashier',
+        shiftId: getShiftId(params.cashierId, normTarget, resolvedBranch),
+        type: 'opening_float',
+        direction: 'in',
+        amount: cleanAmt,
+        status: 'approved',
+        affectsDrawer: true,
+        sourceModule: 'form2',
+        sourceRef: carryLogId,
+        notes: noteText,
+        branch_id: resolvedBranch,
+        company_id: resolvedCompany,
+      });
+    }
+  } else {
+    // Explicitly surrendered 100% ($0 retained) — remove any stale carryover for next business day
+    if (existingLog) {
+      deleteCashLog(carryLogId);
+    }
+    if (existingMov) {
+      deleteMovement(carryMovId);
+    }
+  }
+};
+
 export const saveCashierRetainedFloat = (
   cashierId: string,
-  date: string,
+  targetDate: string,
   amount: number,
-  cashierName?: string
+  cashierName?: string,
+  options?: { fromDate?: string; branchId?: string; syncToNextDayLedger?: boolean }
 ): void => {
   const all = getAllRetainedFloats();
-  const existingIndex = all.findIndex((r) => r.cashierId === cashierId && r.date === date);
+  const resolvedBranch = options?.branchId || getCurrentBranchId() || 'BR-MAIN';
+  const resolvedCompany = getCurrentCompanyId() || 'COMP-001';
+  const normDate = toDateStringSafe(targetDate) || targetDate;
+  const cleanAmt = Math.max(0, Math.round((Number(amount) || 0) * 100) / 100);
+
+  const existingIndex = all.findIndex(
+    (r) =>
+      r.cashierId === cashierId &&
+      toDateStringSafe(r.date) === normDate &&
+      (!r.branchId || r.branchId === resolvedBranch)
+  );
   const entry: CashierRetainedFloatRecord = {
     cashierId,
     cashierName,
-    date,
-    amount: Math.round(amount * 100) / 100,
+    branchId: resolvedBranch,
+    companyId: resolvedCompany,
+    fromDate: options?.fromDate,
+    date: normDate,
+    amount: cleanAmt,
     updatedAt: new Date().toISOString(),
   };
 
@@ -1114,25 +1239,71 @@ export const saveCashierRetainedFloat = (
     updated = [entry, ...all];
   }
   setStored(STORAGE_KEYS_RETAINED_FLOATS, updated);
+
+  if (options?.syncToNextDayLedger) {
+    syncRetainedFloatCarryoverToLedger({
+      cashierId,
+      cashierName: cashierName || 'Cashier',
+      fromDate: options.fromDate || normDate,
+      targetDate: normDate,
+      amount: cleanAmt,
+      branchId: resolvedBranch,
+      companyId: resolvedCompany,
+    });
+  }
 };
 
-export const getCashierRetainedFloat = (cashierId: string, targetDate?: string): number | null => {
+export const getCashierRetainedFloat = (
+  cashierId: string,
+  targetDate?: string,
+  branchId?: string
+): number | null => {
   const all = getAllRetainedFloats();
-  if (targetDate) {
-    const match = all.find((r) => r.cashierId === cashierId && r.date === targetDate);
-    if (match) return match.amount;
+  const resolvedBranch = branchId || getCurrentBranchId();
+  const normTarget = targetDate ? toDateStringSafe(targetDate) : '';
+
+  const branchScoped = all.filter(
+    (r) =>
+      r.cashierId === cashierId &&
+      (!r.branchId || !resolvedBranch || resolvedBranch === 'ALL' || r.branchId === resolvedBranch)
+  );
+
+  if (normTarget) {
+    // 1. Exact targetDate match wins (including explicit $0.00 — never resurrect stale older floats!)
+    const exactMatch = branchScoped.find((r) => toDateStringSafe(r.date) === normTarget);
+    if (exactMatch) return Number(exactMatch.amount) || 0;
+
+    // 2. Otherwise check most recent record on or before targetDate; if it was explicitly 0, honor 0
+    const priorEntries = branchScoped
+      .filter((r) => {
+        const d = toDateStringSafe(r.date);
+        return Boolean(d) && d <= normTarget;
+      })
+      .sort((a, b) => {
+        const dCmp = (toDateStringSafe(b.date) || '').localeCompare(toDateStringSafe(a.date) || '');
+        if (dCmp !== 0) return dCmp;
+        return Date.parse(b.updatedAt || '') - Date.parse(a.updatedAt || '');
+      });
+    if (priorEntries.length > 0) {
+      return Number(priorEntries[0].amount) || 0;
+    }
+    return null;
   }
-  // If not found for specific date, check most recent entry for that cashier
-  const cashierEntries = all.filter((r) => r.cashierId === cashierId);
-  if (cashierEntries.length > 0) {
-    cashierEntries.sort((a, b) => new Date(b.date || b.updatedAt).getTime() - new Date(a.date || a.updatedAt).getTime());
-    return cashierEntries[0].amount;
+
+  if (branchScoped.length > 0) {
+    branchScoped.sort((a, b) => {
+      const dCmp = (toDateStringSafe(b.date) || '').localeCompare(toDateStringSafe(a.date) || '');
+      if (dCmp !== 0) return dCmp;
+      return Date.parse(b.updatedAt || '') - Date.parse(a.updatedAt || '');
+    });
+    return Number(branchScoped[0].amount) || 0;
   }
   return null;
 };
 
 /**
  * End-of-Day Till to Safe or Accounts Clerk Handover (turns over counted cash from cashier drawer into Branch Safe or Clerk Float)
+ * Automatically books the cashier's retained float (or clears it if $0) as a synced Opening Float for the NEXT business day.
  */
 export const handoverTillToSafe = (params: {
   cashierId: string;
@@ -1142,21 +1313,38 @@ export const handoverTillToSafe = (params: {
   supervisor: Salesperson;
   notes?: string;
   destinationTarget?: 'SAFE' | 'CLERK';
-}): { success: boolean; message: string; voucher?: CashTransfer } => {
+  businessDate?: string;
+}): { success: boolean; message: string; voucher?: CashTransfer; nextBusinessDate?: string } => {
   const currentBranch = getCurrentBranchId();
   const govConfig = getCashGovernanceConfig();
-  const retained = Number(params.retainedFloat) || 0;
+  const retained = Math.max(0, Math.round((Number(params.retainedFloat) || 0) * 100) / 100);
   const netHandover = Math.max(0, Math.round((params.totalCountedCash - retained) * 100) / 100);
+  const fromBusinessDate = toDateStringSafe(params.businessDate) || getActiveBusinessDate(currentBranch);
+  const nextBusinessDate = addDaysToDateString(fromBusinessDate, 1);
 
   if (netHandover <= 0) {
+    // Even if netHandover === 0 (entire counted cash retained as float), allow booking the carryover if counted > 0
+    if (retained > 0 && params.totalCountedCash > 0) {
+      saveCashierRetainedFloat(params.cashierId, nextBusinessDate, retained, params.cashierName, {
+        fromDate: fromBusinessDate,
+        branchId: currentBranch,
+        syncToNextDayLedger: true,
+      });
+      return {
+        success: true,
+        nextBusinessDate,
+        message: `Booked $${retained.toFixed(2)} retained cashbox float for ${params.cashierName} as synced Opening Float for ${nextBusinessDate} ($0.00 surplus to transfer).`,
+      };
+    }
     return { success: false, message: 'No surplus cash above retained float to handover.' };
   }
 
-  // Persist the cashier's retained float for overnight cashbox carryover
-  if (retained > 0) {
-    const todayStr = new Date().toISOString().split('T')[0];
-    saveCashierRetainedFloat(params.cashierId, todayStr, retained, params.cashierName);
-  }
+  // Always persist & sync retained float for nextBusinessDate (even when $0, to clear any stale carryover!)
+  saveCashierRetainedFloat(params.cashierId, nextBusinessDate, retained, params.cashierName, {
+    fromDate: fromBusinessDate,
+    branchId: currentBranch,
+    syncToNextDayLedger: true,
+  });
 
   const destType = params.destinationTarget || govConfig.floatSourceAccountId || 'SAFE';
   const targetAcc = destType === 'CLERK' ? getClerkFloatAccount(currentBranch) : getBranchSafeAccount(currentBranch);
@@ -1169,12 +1357,16 @@ export const handoverTillToSafe = (params: {
     amount: netHandover,
     initiator: params.supervisor,
     recipient_name: params.cashierName,
-    notes: `EOD Cash Handover: Cashier ${params.cashierName} surrendered $${netHandover.toFixed(2)} (Counted: $${params.totalCountedCash.toFixed(2)}, Retained Float: $${retained.toFixed(2)}) to ${targetAcc.account_name}.${params.notes ? ` ${params.notes}` : ''}`,
+    notes: `EOD Cash Handover (${fromBusinessDate}): Cashier ${params.cashierName} surrendered $${netHandover.toFixed(2)} (Counted: $${params.totalCountedCash.toFixed(2)}, Retained Float: $${retained.toFixed(2)} → Opening Float ${nextBusinessDate}) to ${targetAcc.account_name}.${params.notes ? ` ${params.notes}` : ''}`,
   });
 
   return {
     success: true,
-    message: `Turned over $${netHandover.toFixed(2)} from Cashier ${params.cashierName} to ${targetAcc.account_name} ($${retained.toFixed(2)} locked in cashier cashbox). Balance updated!`,
+    nextBusinessDate,
+    message:
+      retained > 0
+        ? `Turned over $${netHandover.toFixed(2)} from ${params.cashierName} to ${targetAcc.account_name}. $${retained.toFixed(2)} synced as Opening Float for ${nextBusinessDate}!`
+        : `Turned over $${netHandover.toFixed(2)} from ${params.cashierName} to ${targetAcc.account_name} ($0.00 retained float for ${nextBusinessDate}).`,
     voucher,
   };
 };

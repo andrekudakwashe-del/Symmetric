@@ -27,6 +27,8 @@ import {
   subscribeRoomDatabase,
 } from '../../db/roomDatabase';
 import { formatUnitCost, normalizeStockFields } from '../../utils/inventoryMath';
+import { AppModal } from '../ui/AppModal';
+import { useModalBackHandler } from '../../hooks/useModalBackHandler';
 
 interface ProductAuditTrailModalProps {
   isOpen: boolean;
@@ -60,22 +62,12 @@ export const ProductAuditTrailModal: React.FC<ProductAuditTrailModalProps> = ({
   const [singlesToRemove, setSinglesToRemove] = useState<string | number>('');
   const [removalNotes, setRemovalNotes] = useState<string>('');
 
-  // Phone / Android Hardware Back Button: close audit modal or removal drawer on back press
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleHardwareBack = (e: Event) => {
-      e.preventDefault();
-      if (showRemovalDrawer) {
-        setShowRemovalDrawer(false);
-      } else {
-        onClose();
-      }
-    };
-    window.addEventListener('saimetric_hardware_back', handleHardwareBack);
-    return () => {
-      window.removeEventListener('saimetric_hardware_back', handleHardwareBack);
-    };
-  }, [isOpen, showRemovalDrawer, onClose]);
+  // Nested LIFO Back handler for the inline manual stock removal drawer
+  useModalBackHandler(
+    Boolean(isOpen && showRemovalDrawer),
+    () => setShowRemovalDrawer(false),
+    'product_audit_removal_drawer'
+  );
 
   const showToast = (type: 'success' | 'error', text: string) => {
     setNotification({ type, text });
@@ -337,84 +329,65 @@ export const ProductAuditTrailModal: React.FC<ProductAuditTrailModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="bg-slate-900 rounded-3xl max-w-6xl w-full max-h-[94vh] flex flex-col shadow-2xl border border-slate-700 overflow-hidden text-slate-100">
-        {/* Header */}
-        <div className="p-5 sm:p-6 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shadow-md">
-              <History className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-xl font-black text-white tracking-tight">{item.itemName}</h2>
-                <span className="text-xs font-mono font-bold bg-slate-800 text-amber-300 px-2.5 py-0.5 rounded-md border border-slate-700">
-                  {item.itemId}
-                </span>
-                {item.sku && (
-                  <span className="text-xs font-mono text-slate-400 bg-slate-800/60 px-2 py-0.5 rounded">
-                    SKU: {item.sku}
-                  </span>
-                )}
-                {item.casePackageName && (
-                  <span className="text-xs font-semibold bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded border border-indigo-500/30">
-                    Package: {item.casePackageName} ({item.unitsPerCase} units)
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Complete Inventory Ledger & Forensic Audit Trail: Sales Deductions, Price Changes, Goods Received & Removals
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {/* View Mode Toggle */}
-            <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
-              <button
-                type="button"
-                onClick={() => setViewMode('table')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
-                  viewMode === 'table'
-                    ? 'bg-amber-500 text-slate-950 shadow-sm'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-                title="Excel-Style Ledger Table View"
-              >
-                <TableIcon className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Ledger Table</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('cards')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
-                  viewMode === 'cards'
-                    ? 'bg-amber-500 text-slate-950 shadow-sm'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-                title="Forensic Card Inspector View"
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Cards</span>
-              </button>
-            </div>
-
-            <button
-              onClick={handleExportCSV}
-              className="px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-bold rounded-xl flex items-center gap-1.5 border border-emerald-500/40 transition shadow-sm"
-              title="Download Audit Trail as Excel/CSV"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Export Excel/CSV</span>
-            </button>
-            <button
-              onClick={onClose}
-              className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition border border-slate-700"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      modalId="product_audit_trail_modal"
+      maxWidthClass="max-w-6xl"
+      title={item.itemName}
+      headerMeta={`${item.itemId}${item.sku ? ` • SKU: ${item.sku}` : ''}${
+        item.casePackageName ? ` • ${item.casePackageName} (${item.unitsPerCase}u)` : ''
+      }`}
+      subtitle="Complete Inventory Ledger & Forensic Audit Trail: Sales Deductions, Price Changes, Goods Received & Removals"
+      headerIcon={
+        <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+          <History className="w-5 h-5" />
         </div>
+      }
+      headerTabs={
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800">
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
+                viewMode === 'table'
+                  ? 'bg-amber-500 text-slate-950 shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+              title="Excel-Style Ledger Table View"
+            >
+              <TableIcon className="w-3.5 h-3.5" />
+              <span>Ledger Table</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('cards')}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
+                viewMode === 'cards'
+                  ? 'bg-amber-500 text-slate-950 shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+              title="Forensic Card Inspector View"
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span>Cards</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            className="px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-bold rounded-xl flex items-center gap-1.5 border border-emerald-500/40 transition shadow-sm"
+            title="Download Audit Trail as Excel/CSV"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Export CSV</span>
+          </button>
+        </div>
+      }
+      bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden text-slate-100"
+    >
 
         {/* Toast */}
         {notification && (
@@ -1084,7 +1057,6 @@ export const ProductAuditTrailModal: React.FC<ProductAuditTrailModalProps> = ({
             Close Audit Trail
           </button>
         </div>
-      </div>
-    </div>
+    </AppModal>
   );
 };

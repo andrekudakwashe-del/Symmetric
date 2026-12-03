@@ -12,6 +12,7 @@ import {
   Tag,
 } from 'lucide-react';
 import { Product, CartItem } from '../../types';
+import { AppModal } from '../ui/AppModal';
 
 export interface FractionalWeightModalProps {
   isOpen: boolean;
@@ -164,42 +165,24 @@ export const FractionalWeightModal: React.FC<FractionalWeightModalProps> = ({
   const parsedPrice = parseFloat(priceInput) || 0;
 
   return (
-    <div
-      id="modal-fractional-weight"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-150 select-none"
-    >
-      <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200">
-        {/* Top Header */}
-        <div className="p-4 sm:p-5 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white flex items-center justify-between shadow-md">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center text-white backdrop-blur-sm shadow-inner">
-              <Scale className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base sm:text-lg font-black tracking-tight text-white">
-                  {existingCartItem ? `Edit ${product.name}` : `Add ${product.name}`}
-                </h3>
-                <span className="px-2 py-0.5 rounded-full bg-white/25 text-[11px] font-black uppercase tracking-wider">
-                  By {unit}
-                </span>
-              </div>
-              <p className="text-xs text-emerald-100 font-medium mt-0.5">
-                Rate: <span className="font-bold text-white">${currentUnitPrice.toFixed(2)}</span> / {unit}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/25 text-white flex items-center justify-center transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      modalId="fractional_weight_modal"
+      theme="light"
+      maxWidthClass="max-w-lg"
+      title={existingCartItem ? `Edit ${product.name}` : `Add ${product.name}`}
+      headerMeta={`By ${unit} • Rate: $${currentUnitPrice.toFixed(2)} / ${unit}`}
+      headerIcon={
+        <div className="w-9 h-9 rounded-2xl bg-white/20 flex items-center justify-center text-white backdrop-blur-sm shadow-inner">
+          <Scale className="w-5 h-5" />
         </div>
-
-        {/* Form Content */}
-        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5">
+      }
+      headerClassName="bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 border-emerald-500/30 text-white"
+      bodyClassName="flex-1 min-h-0 overflow-y-auto select-none"
+    >
+      {/* Form Content */}
+      <form id="modal-fractional-weight" onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5">
           {/* Unit Price Bar (Rate per factor) */}
           <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -499,8 +482,7 @@ export const FractionalWeightModal: React.FC<FractionalWeightModalProps> = ({
               <span>{existingCartItem ? 'Update Item' : 'Add to Counter'}</span>
             </button>
           </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </AppModal>
   );
 };

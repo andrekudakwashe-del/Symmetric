@@ -35,6 +35,7 @@ import {
   Tag,
   Settings,
 } from 'lucide-react';
+import { AppModal } from '../../components/ui/AppModal';
 
 interface FixedCostsProps {
   currentUser: Salesperson;
@@ -578,33 +579,17 @@ export const FixedCosts: React.FC<FixedCostsProps> = ({
       </div>
 
       {/* Add / Edit Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl text-white">
-            <div className="p-4 border-b border-slate-800 bg-slate-950 flex items-center justify-between">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
-                  <Building className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-black text-white">
-                    {editingCost ? 'Edit Monthly Fixed Cost' : 'Add Monthly Fixed Cost'}
-                  </h3>
-                  <p className="text-[11px] text-slate-400">
-                    Recurring overhead prorated in daily and weekly P&amp;L reports
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveCost} className="p-5 space-y-4 text-xs">
+      <AppModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={editingCost ? 'Edit Monthly Fixed Cost' : 'Add Monthly Fixed Cost'}
+        subtitle="Recurring overhead prorated in daily and weekly P&L reports"
+        headerIcon={<Building className="w-4 h-4 text-amber-400" />}
+        maxWidthClass="max-w-lg"
+        modalId="fixed_costs_edit_modal"
+        bodyClassName="p-0"
+      >
+            <form onSubmit={handleSaveCost} className="p-5 space-y-4 text-xs text-white">
               <div>
                 <label className="text-slate-400 block mb-1 font-bold">Cost Name *</label>
                 <input
@@ -753,36 +738,20 @@ export const FixedCosts: React.FC<FixedCostsProps> = ({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </AppModal>
 
       {/* Category Manager Modal */}
-      {isCategoryModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl text-white">
-            <div className="p-4 border-b border-slate-800 bg-slate-950 flex items-center justify-between">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
-                  <Tag className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-black text-white">Monthly Expense Categories</h3>
-                  <p className="text-[11px] text-slate-400">
-                    Add custom overhead categories or edit existing labels
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsCategoryModalOpen(false)}
-                className="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-4 text-xs">
+      <AppModal
+        isOpen={isCategoryModalOpen}
+        onClose={() => setIsCategoryModalOpen(false)}
+        title="Monthly Expense Categories"
+        subtitle="Add custom overhead categories or edit existing labels"
+        headerIcon={<Tag className="w-4 h-4 text-amber-400" />}
+        maxWidthClass="max-w-lg"
+        zIndexClass="z-[60]"
+        modalId="fixed_costs_categories_modal"
+        bodyClassName="p-5 space-y-4 text-xs text-white"
+      >
               {/* Add / Edit Category Form */}
               <form onSubmit={handleSaveCategory} className="bg-slate-950 p-3.5 rounded-2xl border border-slate-800 space-y-3">
                 <div className="font-bold text-amber-400 text-xs flex items-center justify-between">
@@ -903,10 +872,7 @@ export const FixedCosts: React.FC<FixedCostsProps> = ({
                   Close
                 </button>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
+      </AppModal>
     </div>
   );
 };

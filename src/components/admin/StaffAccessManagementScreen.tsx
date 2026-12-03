@@ -30,6 +30,7 @@ import {
 } from '../../db/roomDatabase';
 import { checkStaffLimit } from '../../services/packageService';
 import { PackageLimitModal } from '../common/PackageLimitModal';
+import { AppModal } from '../ui/AppModal';
 import {
   Users,
   UserPlus,
@@ -1133,65 +1134,54 @@ export const StaffAccessManagementScreen: React.FC<StaffAccessManagementScreenPr
       )}
 
       {/* 3. Unified Staff Editor Modal (Tabs: Profile + Permissions) */}
-      {isEditorOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-fadeIn">
-          <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[92vh] overflow-hidden shadow-2xl flex flex-col text-slate-900 border border-slate-200">
-            {/* Modal Header */}
-            <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-800">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold">
-                  {activeEditorTab === 'profile' ? <Users className="w-5 h-5" /> : <Sliders className="w-5 h-5" />}
-                </div>
-                <div>
-                  <h3 className="text-base font-black text-white">
-                    {editingStaff ? `Staff: ${editingStaff.name}` : 'Add New Staff Member'}
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    Configure account identity, credentials, branch assignment & granular permissions
-                  </p>
-                </div>
-              </div>
+      <AppModal
+        isOpen={isEditorOpen}
+        onClose={() => setIsEditorOpen(false)}
+        title={editingStaff ? `Staff: ${editingStaff.name}` : 'Add New Staff Member'}
+        subtitle="Configure account identity, credentials, branch assignment & granular permissions"
+        headerIcon={
+          <div className="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold">
+            {activeEditorTab === 'profile' ? <Users className="w-5 h-5" /> : <Sliders className="w-5 h-5" />}
+          </div>
+        }
+        headerClassName="bg-slate-900 text-white border-b border-slate-800"
+        headerTabs={
+          <div className="flex border-b border-slate-200 bg-slate-50 px-4 pt-2">
+            <button
+              type="button"
+              onClick={() => setActiveEditorTab('profile')}
+              className={`px-5 py-2.5 text-xs font-bold rounded-t-xl transition border-b-2 flex items-center space-x-2 ${
+                activeEditorTab === 'profile'
+                  ? 'border-blue-600 text-blue-600 bg-white shadow-sm'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              <span>Tab 1: Profile</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => setIsEditorOpen(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Tabs Navigation: Profile + Permissions */}
-            <div className="flex border-b border-slate-200 bg-slate-50 px-4 pt-2">
-              <button
-                type="button"
-                onClick={() => setActiveEditorTab('profile')}
-                className={`px-5 py-2.5 text-xs font-bold rounded-t-xl transition border-b-2 flex items-center space-x-2 ${
-                  activeEditorTab === 'profile'
-                    ? 'border-blue-600 text-blue-600 bg-white shadow-sm'
-                    : 'border-transparent text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Users className="w-4 h-4" />
-                <span>Tab 1: Profile</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveEditorTab('permissions')}
-                className={`px-5 py-2.5 text-xs font-bold rounded-t-xl transition border-b-2 flex items-center space-x-2 ${
-                  activeEditorTab === 'permissions'
-                    ? 'border-amber-500 text-amber-600 bg-white shadow-sm'
-                    : 'border-transparent text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Sliders className="w-4 h-4" />
-                <span>Tab 2: Permissions</span>
-                <span className="px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
-                  {Object.values(tempPermissions).filter(Boolean).length}
-                </span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setActiveEditorTab('permissions')}
+              className={`px-5 py-2.5 text-xs font-bold rounded-t-xl transition border-b-2 flex items-center space-x-2 ${
+                activeEditorTab === 'permissions'
+                  ? 'border-amber-500 text-amber-600 bg-white shadow-sm'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Sliders className="w-4 h-4" />
+              <span>Tab 2: Permissions</span>
+              <span className="px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                {Object.values(tempPermissions).filter(Boolean).length}
+              </span>
+            </button>
+          </div>
+        }
+        theme="light"
+        maxWidthClass="max-w-2xl"
+        bodyClassName="p-0"
+        modalId="staff_access_editor_modal"
+      >
 
             {/* Messages */}
             {formError && (
@@ -1592,9 +1582,7 @@ export const StaffAccessManagementScreen: React.FC<StaffAccessManagementScreenPr
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      )}
+      </AppModal>
 
       {/* Package Limit Enforcement Modal */}
       <PackageLimitModal

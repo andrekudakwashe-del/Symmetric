@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Salesperson, ExpenseEntry } from '../../types';
 import { addExpense } from '../../db/roomDatabase';
-import { X, Check, DollarSign, Tag, FileText, User } from 'lucide-react';
+import { Check, DollarSign, Tag, FileText, User } from 'lucide-react';
+import { AppModal } from '../ui/AppModal';
 
 interface POSExpenseModalProps {
   isOpen: boolean;
@@ -81,30 +82,22 @@ export const POSExpenseModal: React.FC<POSExpenseModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl">
-        {/* Modal Header */}
-        <div className="bg-gradient-to-r from-emerald-600 to-teal-700 p-4 text-white flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center font-bold">
-              🍃
-            </div>
-            <div>
-              <h3 className="text-base font-black">Add New Expense</h3>
-              <p className="text-[11px] text-emerald-100">Directly logs to Form 2 Cash Log register</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded-full bg-white/10 hover:bg-white/20 transition"
-          >
-            <X className="w-5 h-5 text-white" />
-          </button>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      modalId="pos_expense_modal"
+      title="Add New Expense"
+      subtitle="Directly logs to Form 2 Cash Log register"
+      headerIcon={
+        <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center font-bold">
+          🍃
         </div>
-
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+      }
+      headerClassName="bg-gradient-to-r from-emerald-600 to-teal-700 border-emerald-700/60 text-white"
+      maxWidthClass="max-w-md"
+    >
+      {/* Form Body */}
+      <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4">
           {error && (
             <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-semibold">
               {error}
@@ -236,8 +229,7 @@ export const POSExpenseModal: React.FC<POSExpenseModalProps> = ({
               <span>Save Expense</span>
             </button>
           </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </AppModal>
   );
 };

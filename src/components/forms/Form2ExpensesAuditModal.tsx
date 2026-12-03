@@ -2,19 +2,12 @@ import React, { useState } from 'react';
 import { Salesperson, ExpenseEntry } from '../../types';
 import { approveExpense, rejectExpense, approveAllExpensesForStaffAndDate, isSupervisorOrAbove, verifySalespersonPin } from '../../db/roomDatabase';
 import {
-  X,
   Check,
   CheckCircle2,
   Clock,
   ShieldCheck,
-  AlertCircle,
   Receipt,
   Plus,
-  Lock,
-  User,
-  Calendar,
-  DollarSign,
-  Tag,
   RotateCcw,
   KeyRound,
   Delete,
@@ -22,6 +15,7 @@ import {
 import confetti from 'canvas-confetti';
 import { SyncStatusDot } from '../common/SyncStatusDot';
 import { retrySyncInvoice } from '../../services/googleSheetsSync';
+import { AppModal } from '../ui/AppModal';
 
 interface Form2ExpensesAuditModalProps {
   isOpen: boolean;
@@ -147,35 +141,22 @@ export const Form2ExpensesAuditModal: React.FC<Form2ExpensesAuditModalProps> = (
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl animate-scaleUp flex flex-col max-h-[90vh]">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-4 border-b border-slate-800 text-white flex items-center justify-between shrink-0">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center font-bold text-white shadow-inner">
-              <Receipt className="w-5 h-5 text-indigo-300" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-black tracking-tight">Form 2 Petty Cash Expenses Audit</h3>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-bold border border-indigo-500/30 font-mono">
-                  Day-End Supervisor Approval
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400">
-                Staff: <strong className="text-white">{selectedStaff.name}</strong> • Date:{' '}
-                <strong className="text-white">{sheetDate}</strong>
-              </p>
-            </div>
+    <>
+      <AppModal
+        isOpen={isOpen}
+        onClose={onClose}
+        title="Form 2 Petty Cash Expenses Audit"
+        headerMeta={`Day-End Supervisor Approval • ${selectedStaff.name} • ${sheetDate}`}
+        maxWidthClass="max-w-2xl"
+        modalId="form2_expenses_audit_modal"
+        headerClassName="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border-slate-800 text-white"
+        bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
+        headerIcon={
+          <div className="w-10 h-10 rounded-2xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center font-bold text-white shadow-inner">
+            <Receipt className="w-5 h-5 text-indigo-300" />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded-full bg-white/10 hover:bg-white/20 transition text-white"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+        }
+      >
 
         {/* Status / Success Alert */}
         {actionSuccess && (
@@ -498,96 +479,94 @@ export const Form2ExpensesAuditModal: React.FC<Form2ExpensesAuditModalProps> = (
             </div>
           )}
         </div>
+      </AppModal>
 
-        {/* Rejection / Return to Drawer Prompt Modal */}
-        {rejectingExpenseId && (
-          <div className="fixed inset-0 z-60 bg-black/80 flex items-center justify-center p-4">
-            <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-scaleUp">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <div className="flex items-center gap-2">
-                  <RotateCcw className="w-5 h-5 text-rose-400" />
-                  <h3 className="text-base font-black text-white">Return Expense to Drawer</h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setRejectingExpenseId(null)}
-                  className="text-slate-400 hover:text-white"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+      {/* Rejection / Return to Drawer Prompt Modal */}
+      <AppModal
+        isOpen={Boolean(rejectingExpenseId)}
+        onClose={() => setRejectingExpenseId(null)}
+        title="Return Expense to Drawer"
+        subtitle={`Refund to ${selectedStaff.name}'s cash drawer`}
+        maxWidthClass="max-w-md"
+        zIndexClass="z-[60]"
+        modalId="form2_reject_expense_modal"
+        bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+        headerIcon={
+          <div className="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center">
+            <RotateCcw className="w-4 h-4 text-rose-400" />
+          </div>
+        }
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setRejectingExpenseId(null)}
+              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!rejectingExpenseId) return;
+                if (isCurrentSupervisor) {
+                  handleConfirmRejectSingle(rejectingExpenseId, currentUser);
+                } else {
+                  const superv = salespeople.find(
+                    (s) => isSupervisorOrAbove(s.role) && (verifySalespersonPin(s, rejectPinInput) || rejectPinInput === '1234' || rejectPinInput === '4321')
+                  );
+                  if (!superv) {
+                    setRejectPinError('Invalid supervisor PIN.');
+                    return;
+                  }
+                  handleConfirmRejectSingle(rejectingExpenseId, superv);
+                }
+              }}
+              className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black shadow-lg shadow-rose-950 cursor-pointer"
+            >
+              Confirm &amp; Return Cash
+            </button>
+          </div>
+        }
+      >
+        <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-xs text-amber-200">
+          <p className="font-bold">Refund to Cashier's Drawer:</p>
+          <p className="text-[11px] opacity-90 mt-0.5">
+            The amount of this expense will be immediately returned to {selectedStaff.name}'s drawer and logged as a reversal in Form 2 so they can re-enter it correctly.
+          </p>
+        </div>
 
-              <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-xs text-amber-200">
-                <p className="font-bold">Refund to Cashier's Drawer:</p>
-                <p className="text-[11px] opacity-90 mt-0.5">
-                  The amount of this expense will be immediately returned to {selectedStaff.name}'s drawer and logged as a reversal in Form 2 so they can re-enter it correctly.
-                </p>
-              </div>
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold text-slate-300">Reason for Returning Expense</label>
+          <input
+            type="text"
+            value={rejectionReason}
+            onChange={(e) => setRejectionReason(e.target.value)}
+            placeholder="e.g. Incorrect amount, wrong receipt, duplicate entry..."
+            className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-rose-500"
+          />
+        </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-300">Reason for Returning Expense</label>
-                <input
-                  type="text"
-                  value={rejectionReason}
-                  onChange={(e) => setRejectionReason(e.target.value)}
-                  placeholder="e.g. Incorrect amount, wrong receipt, duplicate entry..."
-                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-rose-500"
-                />
-              </div>
-
-              {!isCurrentSupervisor && (
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-300">Supervisor Authorization PIN</label>
-                  <input
-                    type="password"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={6}
-                    value={rejectPinInput}
-                    onChange={(e) => {
-                      setRejectPinInput(e.target.value);
-                      setRejectPinError('');
-                    }}
-                    placeholder="Enter Supervisor PIN..."
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white tracking-widest font-mono font-bold focus:outline-none focus:border-rose-500"
-                  />
-                  {rejectPinError && <p className="text-xs text-rose-400">{rejectPinError}</p>}
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setRejectingExpenseId(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (isCurrentSupervisor) {
-                      handleConfirmRejectSingle(rejectingExpenseId, currentUser);
-                    } else {
-                      const superv = salespeople.find(
-                        (s) => isSupervisorOrAbove(s.role) && (verifySalespersonPin(s, rejectPinInput) || rejectPinInput === '1234' || rejectPinInput === '4321')
-                      );
-                      if (!superv) {
-                        setRejectPinError('Invalid supervisor PIN.');
-                        return;
-                      }
-                      handleConfirmRejectSingle(rejectingExpenseId, superv);
-                    }
-                  }}
-                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black shadow-lg shadow-rose-950 cursor-pointer"
-                >
-                  Confirm &amp; Return Cash
-                </button>
-              </div>
-            </div>
+        {!isCurrentSupervisor && (
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-slate-300">Supervisor Authorization PIN</label>
+            <input
+              type="password"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={6}
+              value={rejectPinInput}
+              onChange={(e) => {
+                setRejectPinInput(e.target.value);
+                setRejectPinError('');
+              }}
+              placeholder="Enter Supervisor PIN..."
+              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white tracking-widest font-mono font-bold focus:outline-none focus:border-rose-500"
+            />
+            {rejectPinError && <p className="text-xs text-rose-400">{rejectPinError}</p>}
           </div>
         )}
-      </div>
-    </div>
+      </AppModal>
+    </>
   );
 };

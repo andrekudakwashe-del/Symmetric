@@ -16,6 +16,7 @@ import {
   Truck,
   Boxes,
 } from 'lucide-react';
+import { AppModal } from '../ui/AppModal';
 import {
   StocktakeSession,
   CustomerGoodsLeftBehind,
@@ -290,26 +291,20 @@ export const CustomerGoodsLeftBehindTab: React.FC<CustomerGoodsLeftBehindTabProp
 
       {/* Add Goods Left Behind Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center">
-                  <PackageOpen className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-white">Book Goods Left Behind</h3>
-                  <p className="text-xs text-slate-400">Physical stock customer hold record</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="text-slate-400 hover:text-white"
-              >
-                ✕
-              </button>
+        <AppModal
+          isOpen={true}
+          onClose={() => setShowAddModal(false)}
+          title="Book Goods Left Behind"
+          subtitle="Physical stock customer hold record"
+          headerIcon={
+            <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center">
+              <PackageOpen className="w-4 h-4" />
             </div>
+          }
+          maxWidthClass="max-w-md"
+          panelClassName="border-slate-700"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+        >
 
             <form onSubmit={handleAddSubmit} className="space-y-3.5 text-xs">
               <div>
@@ -416,8 +411,7 @@ export const CustomerGoodsLeftBehindTab: React.FC<CustomerGoodsLeftBehindTabProp
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </AppModal>
       )}
     </div>
   );

@@ -31,6 +31,7 @@ import {
   getCurrentBranchId,
   getCurrentBranch,
   getTodayDateString,
+  getActiveBusinessDate,
 } from '../../db/roomDatabase';
 import { formatDisplayId } from '../../utils/idFormatters';
 import { syncService } from '../../services/syncService';
@@ -80,6 +81,8 @@ import { POSOrdersHistory } from './POSOrdersHistory';
 import { ReceiptModal } from '../common/ReceiptModal';
 import { CustomerSearchModal } from '../common/CustomerSearchModal';
 import { ExchangeRatesModal } from '../common/ExchangeRatesModal';
+import { useModalBackHandler } from '../../hooks/useModalBackHandler';
+import { AppModal } from '../ui/AppModal';
 
 interface POSRegisterProps {
   currentUser: Salesperson | null;
@@ -182,8 +185,41 @@ export const POSRegister: React.FC<POSRegisterProps> = ({
   const [showCurrencyPickerModal, setShowCurrencyPickerModal] = useState<boolean>(false);
   const [multiConfig, setMultiConfig] = useState(() => getMultiCurrencyConfig());
   const [proofOfPaymentRef, setProofOfPaymentRef] = useState<string>('');
+  const [activeBusinessDate, setActiveBusinessDate] = useState<string>(() =>
+    getActiveBusinessDate(currentUser?.branchId || currentUser?.branch_id)
+  );
   const isSubmittingCheckoutRef = useRef<boolean>(false);
   const checkoutIdempotencyKeyRef = useRef<string>('');
+
+  // Wire POS internal sub-view & inline modals into LIFO hardware Back / Escape stack
+  const isInternalSubViewActive =
+    currentView !== 'home' &&
+    activeGlobalTab !== 'items' &&
+    activeGlobalTab !== 'counter' &&
+    activeGlobalTab !== 'more';
+
+  useModalBackHandler(
+    isInternalSubViewActive,
+    () => setCurrentView('home'),
+    'pos_internal_view'
+  );
+
+  useEffect(() => {
+    const refreshBusinessDate = () => {
+      setActiveBusinessDate(
+        getActiveBusinessDate(currentUser?.branchId || currentUser?.branch_id)
+      );
+    };
+    refreshBusinessDate();
+    window.addEventListener('saimetric_eod_completed', refreshBusinessDate);
+    window.addEventListener('saimetric_closures_updated', refreshBusinessDate);
+    window.addEventListener('saimetric_business_day_updated', refreshBusinessDate);
+    return () => {
+      window.removeEventListener('saimetric_eod_completed', refreshBusinessDate);
+      window.removeEventListener('saimetric_closures_updated', refreshBusinessDate);
+      window.removeEventListener('saimetric_business_day_updated', refreshBusinessDate);
+    };
+  }, [currentUser?.branchId, currentUser?.branch_id]);
 
   // Load data
   const loadData = () => {
@@ -813,7 +849,10 @@ export const POSRegister: React.FC<POSRegisterProps> = ({
 
       const customerName = activeCustomer ? activeCustomer.name : 'Walk-in Customer';
       const customerId = activeCustomer ? activeCustomer.customerId : 'C_WALKIN';
-      const today = getTodayDateString();
+      const today = getActiveBusinessDate(currentUser?.branchId || currentUser?.branch_id);
+      if (today !== activeBusinessDate) {
+        setActiveBusinessDate(today);
+      }
 
       const isEco = paymentMethod === 'EcoCash' || paymentMethod === 'EcoCash/Mobile' || selectedCurrency === 'EcoCash';
       const isZig = paymentMethod === 'ZiG' || selectedCurrency === 'ZiG';
@@ -978,6 +1017,22 @@ export const POSRegister: React.FC<POSRegisterProps> = ({
         </div>
       )}
 
+      {/* Post-EOD Trading Day Rollover Banner (Option A) */}
+      {activeBusinessDate !== getTodayDateString() && (
+        <div className="bg-indigo-950/90 border-b border-indigo-500/40 px-4 py-1.5 flex items-center justify-between gap-2 text-xs text-indigo-100">
+          <div className="flex items-center gap-2 min-w-0">
+            <Calendar className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
+            <span className="truncate">
+              <strong className="text-white">Post-EOD Trading Day Active:</strong>{' '}
+              New sales are posting to <span className="font-mono font-bold text-emerald-300">{activeBusinessDate}</span> (Z-Report closed for {getTodayDateString()}).
+            </span>
+          </div>
+          <span className="text-[10px] font-mono bg-indigo-900/90 border border-indigo-500/40 px-2 py-0.5 rounded text-indigo-200 shrink-0">
+            TRADING: {activeBusinessDate}
+          </span>
+        </div>
+      )}
+
       {/* Status Toast */}
       {statusToast && (
         <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-slate-900 border border-emerald-500 text-emerald-300 text-xs font-bold rounded-2xl shadow-2xl flex items-center space-x-2 animate-fadeIn">
@@ -1088,51 +1143,62 @@ export const POSRegister: React.FC<POSRegisterProps> = ({
       )}
 
       {/* CHECKOUT MODAL */}
-      {showCheckoutModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl text-white">
-            {/* Header */}
-            <div className="p-4 border-b border-slate-800 bg-slate-950 flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-black">Complete Checkout</h3>
-                <div className="flex items-center flex-wrap gap-1.5 text-xs mt-0.5">
-                  <span className="text-slate-400">Customer:</span>
-                  <span className={`font-bold ${isRegisteredCustomer ? 'text-emerald-400' : 'text-amber-400'}`}>
-                    {activeCustomer?.name || 'Walk-in Customer'}
-                  </span>
-                  {isRegisteredCustomer ? (
-                    <span
-                      title={activeCustomer?.customerId}
-                      className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold border border-emerald-500/30"
-                    >
-                      Registered (#{formatDisplayId(activeCustomer?.customerId, 'customer')})
-                    </span>
-                  ) : (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold border border-amber-500/30">
-                      Unregistered / Walk-in
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setShowCustomerPickerInCheckout((prev) => !prev)}
-                    className="text-[11px] text-blue-400 hover:text-blue-300 underline ml-1 font-semibold flex items-center space-x-0.5"
-                  >
-                    <span>{showCustomerPickerInCheckout ? 'Hide' : 'Switch Customer'}</span>
-                    {showCustomerPickerInCheckout ? (
-                      <ChevronUp className="w-3 h-3" />
-                    ) : (
-                      <ChevronDown className="w-3 h-3" />
-                    )}
-                  </button>
-                </div>
-              </div>
-              <div className="text-right shrink-0">
-                <span className="text-[10px] text-slate-400 block uppercase font-bold">Total Due</span>
-                <span className="text-xl font-black font-mono text-emerald-400">
-                  ${cartTotal % 1 === 0 ? cartTotal : cartTotal.toFixed(2)}
-                </span>
-              </div>
-            </div>
+      <AppModal
+        isOpen={showCheckoutModal}
+        onClose={() => {
+          if (!isProcessingCheckout) setShowCheckoutModal(false);
+        }}
+        title="Complete Checkout"
+        headerMeta={
+          activeBusinessDate !== getTodayDateString() ? (
+            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-200 border border-indigo-400/30">
+              Trading Day: {activeBusinessDate}
+            </span>
+          ) : undefined
+        }
+        headerActions={
+          <div className="text-right shrink-0">
+            <span className="text-[10px] text-slate-400 block uppercase font-bold">Total Due</span>
+            <span className="text-lg sm:text-xl font-black font-mono text-emerald-400">
+              ${cartTotal % 1 === 0 ? cartTotal : cartTotal.toFixed(2)}
+            </span>
+          </div>
+        }
+        maxWidthClass="max-w-lg"
+        closeOnBackdrop={!isProcessingCheckout}
+        bodyClassName="p-0"
+        modalId="pos_checkout_modal"
+      >
+        <div className="px-4 py-2.5 border-b border-slate-800 bg-slate-950/70 flex items-center flex-wrap gap-1.5 text-xs">
+          <span className="text-slate-400">Customer:</span>
+          <span className={`font-bold ${isRegisteredCustomer ? 'text-emerald-400' : 'text-amber-400'}`}>
+            {activeCustomer?.name || 'Walk-in Customer'}
+          </span>
+          {isRegisteredCustomer ? (
+            <span
+              title={activeCustomer?.customerId}
+              className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold border border-emerald-500/30"
+            >
+              Registered (#{formatDisplayId(activeCustomer?.customerId, 'customer')})
+            </span>
+          ) : (
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold border border-amber-500/30">
+              Unregistered / Walk-in
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowCustomerPickerInCheckout((prev) => !prev)}
+            className="text-[11px] text-blue-400 hover:text-blue-300 underline ml-1 font-semibold flex items-center space-x-0.5"
+          >
+            <span>{showCustomerPickerInCheckout ? 'Hide' : 'Switch Customer'}</span>
+            {showCustomerPickerInCheckout ? (
+              <ChevronUp className="w-3 h-3" />
+            ) : (
+              <ChevronDown className="w-3 h-3" />
+            )}
+          </button>
+        </div>
 
             {/* Quick Customer Switcher Dropdown */}
             {showCustomerPickerInCheckout && (
@@ -1784,9 +1850,7 @@ export const POSRegister: React.FC<POSRegisterProps> = ({
                 </button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+      </AppModal>
 
       {/* Customer Search & Select Modal */}
       {showSearchCustomerModal && (
@@ -1801,132 +1865,118 @@ export const POSRegister: React.FC<POSRegisterProps> = ({
       )}
 
       {/* Currency Selection & Rates Modal */}
-      {showCurrencyPickerModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl text-white">
-            {/* Header */}
-            <div className="bg-gradient-to-r from-[#6A4DFF] via-[#7B5BFF] to-[#FF8A00] p-4 text-white flex items-center justify-between">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
-                  <Coins className="w-5 h-5 text-white" />
+      <AppModal
+        isOpen={showCurrencyPickerModal}
+        onClose={() => setShowCurrencyPickerModal(false)}
+        title="Select Transaction Currency"
+        subtitle="Active operational rates in store"
+        headerIcon={
+          <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
+            <Coins className="w-5 h-5 text-white" />
+          </div>
+        }
+        headerClassName="bg-gradient-to-r from-[#6A4DFF] via-[#7B5BFF] to-[#FF8A00] border-b-0"
+        maxWidthClass="max-w-md"
+        modalId="pos_currency_picker_modal"
+        footer={
+          <button
+            type="button"
+            onClick={() => {
+              setShowCurrencyPickerModal(false);
+              setShowExchangeModal(true);
+            }}
+            className="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center space-x-1.5 transition"
+          >
+            <Settings className="w-3.5 h-3.5 text-purple-400" />
+            <span>Configure Rates &amp; Base Currency</span>
+          </button>
+        }
+      >
+        <div className="space-y-2.5">
+          {/* Base Currency Option */}
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedCurrency((multiConfig.baseCurrency || 'USD') as AppCurrency);
+              setShowCurrencyPickerModal(false);
+              showToast(`Switched currency to Base: ${multiConfig.baseCurrency || 'USD'}`);
+            }}
+            className={`w-full p-3 rounded-2xl border text-left transition flex items-center justify-between ${
+              selectedCurrency === (multiConfig.baseCurrency || 'USD')
+                ? 'bg-emerald-950/80 border-emerald-500 ring-2 ring-emerald-500/30'
+                : 'bg-slate-950 border-slate-800 hover:border-slate-700'
+            }`}
+          >
+            <div className="flex items-center space-x-3">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 font-black text-sm flex items-center justify-center">
+                {multiConfig.baseCurrency || 'USD'}
+              </div>
+              <div>
+                <div className="text-sm font-bold text-white flex items-center space-x-2">
+                  <span>{multiConfig.baseCurrency || 'USD'} (Base Currency)</span>
+                  <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded font-bold">
+                    1.00
+                  </span>
                 </div>
-                <div>
-                  <h3 className="text-base font-black">Select Transaction Currency</h3>
-                  <p className="text-xs text-white/80">Active operational rates in store</p>
+                <div className="text-xs text-slate-400 font-mono">
+                  Cart Total: {multiConfig.baseCurrency || 'USD'} ${cartTotal.toFixed(2)}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowCurrencyPickerModal(false)}
-                className="p-1.5 rounded-full bg-white/10 hover:bg-white/25 text-white transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
             </div>
+            {selectedCurrency === (multiConfig.baseCurrency || 'USD') && (
+              <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+            )}
+          </button>
 
-            {/* Currency list */}
-            <div className="p-4 space-y-2.5 max-h-[60vh] overflow-y-auto">
-              {/* Base Currency Option */}
+          {/* All Active Foreign Currencies (rate > 0) */}
+          {getActiveCurrencies().map((curr) => {
+            const rate = Number(curr.rateToBase || curr.rateToUsd || 1);
+            const convertedTotal = (cartTotal * rate).toFixed(2);
+            const isSelected = selectedCurrency === curr.code || selectedCurrency === curr.currency;
+
+            return (
               <button
+                key={curr.code}
                 type="button"
                 onClick={() => {
-                  setSelectedCurrency((multiConfig.baseCurrency || 'USD') as AppCurrency);
+                  setSelectedCurrency(curr.code as AppCurrency);
                   setShowCurrencyPickerModal(false);
-                  showToast(`Switched currency to Base: ${multiConfig.baseCurrency || 'USD'}`);
+                  showToast(`Switched currency to ${curr.code} (Rate: ${rate.toFixed(2)})`);
                 }}
                 className={`w-full p-3 rounded-2xl border text-left transition flex items-center justify-between ${
-                  selectedCurrency === (multiConfig.baseCurrency || 'USD')
-                    ? 'bg-emerald-950/80 border-emerald-500 ring-2 ring-emerald-500/30'
+                  isSelected
+                    ? 'bg-amber-950/80 border-amber-500 ring-2 ring-amber-500/30'
                     : 'bg-slate-950 border-slate-800 hover:border-slate-700'
                 }`}
               >
                 <div className="flex items-center space-x-3">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 font-black text-sm flex items-center justify-center">
-                    {multiConfig.baseCurrency || 'USD'}
+                  <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 font-black text-xs flex items-center justify-center">
+                    {curr.symbol || curr.code}
                   </div>
                   <div>
                     <div className="text-sm font-bold text-white flex items-center space-x-2">
-                      <span>{multiConfig.baseCurrency || 'USD'} (Base Currency)</span>
-                      <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded font-bold">
-                        1.00
+                      <span>{curr.name}</span>
+                      <span className="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.2 rounded font-bold font-mono">
+                        1 {multiConfig.baseCurrency || 'USD'} = {rate.toFixed(2)} {curr.code}
                       </span>
                     </div>
                     <div className="text-xs text-slate-400 font-mono">
-                      Cart Total: {multiConfig.baseCurrency || 'USD'} ${cartTotal.toFixed(2)}
+                      Cart Total: {curr.symbol} {convertedTotal}
                     </div>
                   </div>
                 </div>
-                {selectedCurrency === (multiConfig.baseCurrency || 'USD') && (
-                  <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-                )}
+                {isSelected && <CheckCircle2 className="w-5 h-5 text-amber-400" />}
               </button>
+            );
+          })}
 
-              {/* All Active Foreign Currencies (rate > 0) */}
-              {getActiveCurrencies().map((curr) => {
-                const rate = Number(curr.rateToBase || curr.rateToUsd || 1);
-                const convertedTotal = (cartTotal * rate).toFixed(2);
-                const isSelected = selectedCurrency === curr.code || selectedCurrency === curr.currency;
-
-                return (
-                  <button
-                    key={curr.code}
-                    type="button"
-                    onClick={() => {
-                      setSelectedCurrency(curr.code as AppCurrency);
-                      setShowCurrencyPickerModal(false);
-                      showToast(`Switched currency to ${curr.code} (Rate: ${rate.toFixed(2)})`);
-                    }}
-                    className={`w-full p-3 rounded-2xl border text-left transition flex items-center justify-between ${
-                      isSelected
-                        ? 'bg-amber-950/80 border-amber-500 ring-2 ring-amber-500/30'
-                        : 'bg-slate-950 border-slate-800 hover:border-slate-700'
-                    }`}
-                  >
-                    <div className="flex items-center space-x-3">
-                      <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 font-black text-xs flex items-center justify-center">
-                        {curr.symbol || curr.code}
-                      </div>
-                      <div>
-                        <div className="text-sm font-bold text-white flex items-center space-x-2">
-                          <span>{curr.name}</span>
-                          <span className="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.2 rounded font-bold font-mono">
-                            1 {multiConfig.baseCurrency || 'USD'} = {rate.toFixed(2)} {curr.code}
-                          </span>
-                        </div>
-                        <div className="text-xs text-slate-400 font-mono">
-                          Cart Total: {curr.symbol} {convertedTotal}
-                        </div>
-                      </div>
-                    </div>
-                    {isSelected && <CheckCircle2 className="w-5 h-5 text-amber-400" />}
-                  </button>
-                );
-              })}
-
-              {getActiveCurrencies().length === 0 && (
-                <div className="p-4 bg-slate-950/60 border border-slate-800 rounded-2xl text-center text-xs text-slate-400">
-                  No secondary currencies currently have active rates. Configure rates below to enable additional currencies for your region.
-                </div>
-              )}
+          {getActiveCurrencies().length === 0 && (
+            <div className="p-4 bg-slate-950/60 border border-slate-800 rounded-2xl text-center text-xs text-slate-400">
+              No secondary currencies currently have active rates. Configure rates below to enable additional currencies for your region.
             </div>
-
-            {/* Footer with Manage Rates trigger */}
-            <div className="p-3 bg-slate-950 border-t border-slate-800 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowCurrencyPickerModal(false);
-                  setShowExchangeModal(true);
-                }}
-                className="flex-1 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center space-x-1.5 transition"
-              >
-                <Settings className="w-3.5 h-3.5 text-purple-400" />
-                <span>Configure Rates &amp; Base Currency</span>
-              </button>
-            </div>
-          </div>
+          )}
         </div>
-      )}
+      </AppModal>
 
       {/* RECEIPT MODAL */}
       {completedInvoice && (
@@ -1995,21 +2045,24 @@ export const POSRegister: React.FC<POSRegisterProps> = ({
       )}
 
       {/* RECEIPTS MODAL (Inside Cash Register) */}
-      {showReceiptsModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-5xl w-full max-h-[92vh] overflow-y-auto shadow-2xl p-3 sm:p-4">
-            <POSOrdersHistory
-              currentUser={currentUser}
-              onNavigate={(tab, customer) => {
-                setShowReceiptsModal(false);
-                onNavigate(tab, customer);
-              }}
-              isModal={true}
-              onCloseModal={() => setShowReceiptsModal(false)}
-            />
-          </div>
-        </div>
-      )}
+      <AppModal
+        isOpen={showReceiptsModal}
+        onClose={() => setShowReceiptsModal(false)}
+        title="Sales Receipts & History"
+        maxWidthClass="max-w-5xl"
+        bodyClassName="p-3 sm:p-4"
+        modalId="pos_receipts_modal"
+      >
+        <POSOrdersHistory
+          currentUser={currentUser}
+          onNavigate={(tab, customer) => {
+            setShowReceiptsModal(false);
+            onNavigate(tab, customer);
+          }}
+          isModal={true}
+          onCloseModal={() => setShowReceiptsModal(false)}
+        />
+      </AppModal>
 
       {/* MULTI-CURRENCY & CASH-OUT RATES MODAL */}
       <ExchangeRatesModal

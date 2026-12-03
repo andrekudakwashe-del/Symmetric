@@ -12,6 +12,10 @@ import {
   getSalespeople,
   subscribeToDatabase,
   getTodayDateString,
+  getActiveBusinessDate,
+  isBusinessDayClosed,
+  getBusinessDayClosureByDate,
+  getCurrentBranchId,
   getCustomerChangesForStaffAndDate,
   getCreditSalesForStaffAndDate,
   getAllSales,
@@ -19,6 +23,7 @@ import {
 } from '../../db/roomDatabase';
 import { computeDrawerBalance, getShiftId } from '../../db/cashLedger';
 import { downloadCsvFile } from '../../services/googleSheetsSync';
+import { AppModal } from '../ui/AppModal';
 import {
   ArrowLeftRight,
   Plus,
@@ -67,6 +72,7 @@ import { formatDisplayId } from '../../utils/idFormatters';
 
 interface Form3CustomerChangeProps {
   currentUser: Salesperson;
+  initialDate?: string | null;
   preselectedCustomer?: Customer | string | null;
   onNavigateToCashLog?: () => void;
   onNavigateToHome?: () => void;
@@ -180,6 +186,7 @@ const QUICK_AMOUNTS = [5, 10, 20, 50, 100, 200];
 
 export const Form3CustomerChange: React.FC<Form3CustomerChangeProps> = ({
   currentUser,
+  initialDate = null,
   preselectedCustomer = null,
   onNavigateToCashLog,
   onNavigateToHome,
@@ -187,13 +194,19 @@ export const Form3CustomerChange: React.FC<Form3CustomerChangeProps> = ({
 }) => {
   const clockSecurity = useClockSecurity();
   const [securityErrorNotice, setSecurityErrorNotice] = useState<string | null>(null);
+  const activeBranchId = getCurrentBranchId() || currentUser?.branchId || currentUser?.branch_id;
   const today = getTodayDateString();
-  const [selectedDate, setSelectedDate] = useState<string>(today);
+  const [activeBusinessDate, setActiveBusinessDate] = useState<string>(() =>
+    getActiveBusinessDate(activeBranchId)
+  );
+  const [selectedDate, setSelectedDate] = useState<string>(() => initialDate || getActiveBusinessDate(activeBranchId));
   const [selectedStaffId, setSelectedStaffId] = useState<string>(currentUser.id);
   const [viewMode, setViewMode] = useState<'sheet' | 'single' | 'history' | 'change_report' | 'credit_report'>('sheet');
   const [searchFilter, setSearchFilter] = useState<string>('');
 
-  const isToday = selectedDate === today;
+  const dayClosure = getBusinessDayClosureByDate(selectedDate, activeBranchId);
+  const isDayClosed = isBusinessDayClosed(selectedDate, activeBranchId);
+  const isToday = selectedDate === activeBusinessDate;
   const isSupervisorOrManager = isSupervisorOrAbove(currentUser.role);
   const isAdmin = isSupervisorOrManager;
   // Form 3 is an audited read-only statement autofilled in real-time from POS register and change/credit ledgers
@@ -214,12 +227,17 @@ export const Form3CustomerChange: React.FC<Form3CustomerChangeProps> = ({
   useEffect(() => {
     const handleMovementsUpdate = () => {
       setLedgerRefreshKey((k) => k + 1);
+      setActiveBusinessDate(getActiveBusinessDate(activeBranchId));
     };
     window.addEventListener('saimetric_cash_movements_updated', handleMovementsUpdate);
+    window.addEventListener('saimetric_eod_completed', handleMovementsUpdate);
+    window.addEventListener('saimetric_business_day_updated', handleMovementsUpdate);
     return () => {
       window.removeEventListener('saimetric_cash_movements_updated', handleMovementsUpdate);
+      window.removeEventListener('saimetric_eod_completed', handleMovementsUpdate);
+      window.removeEventListener('saimetric_business_day_updated', handleMovementsUpdate);
     };
-  }, []);
+  }, [activeBranchId]);
 
   const liveDrawerBalance = useMemo(() => {
     const sId = getShiftId(selectedStaffId, selectedDate, currentUser.branchId);
@@ -995,6 +1013,28 @@ export const Form3CustomerChange: React.FC<Form3CustomerChangeProps> = ({
         onHome={onNavigateToHome}
         isAdmin={isAdmin}
       />
+
+      {/* Sealed Z-Report Banner when viewing a closed date */}
+      {isDayClosed && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-rose-950/50 border border-rose-500/40 text-rose-200 text-xs shadow-sm">
+          <div className="flex items-center space-x-2">
+            <Lock className="w-4 h-4 text-rose-400 shrink-0" />
+            <span>
+              <strong>DAY CLOSED (Z-REPORT LOCKED{dayClosure?.zReportNumber ? ` • ${dayClosure.zReportNumber}` : ''}):</strong>{' '}
+              {selectedDate} has been finalized and sealed. Showing read-only archive.
+            </span>
+          </div>
+          {selectedDate !== activeBusinessDate && (
+            <button
+              type="button"
+              onClick={() => setSelectedDate(activeBusinessDate)}
+              className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shrink-0 transition"
+            >
+              Switch to Active Trading Day ({activeBusinessDate})
+            </button>
+          )}
+        </div>
+      )}
 
       {/* 1. Header Banner */}
       <div className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-purple-950/40 to-slate-900 border border-purple-500/30 rounded-3xl p-5 sm:p-6 shadow-xl">
@@ -1979,10 +2019,10 @@ export const Form3CustomerChange: React.FC<Form3CustomerChangeProps> = ({
                           )}
                         </td>
                         <td className="py-2 px-3 text-right font-mono-num font-bold text-emerald-400">
-                          {log.in > 0 ? `$${log.in.toFixed(2)}` : '—'}
+                          {(Number(log.in) || 0) > 0 ? `$${(Number(log.in) || 0).toFixed(2)}` : '—'}
                         </td>
                         <td className="py-2 px-3 text-right font-mono-num font-bold text-rose-400">
-                          {log.out > 0 ? `$${log.out.toFixed(2)}` : '—'}
+                          {(Number(log.out) || 0) > 0 ? `$${(Number(log.out) || 0).toFixed(2)}` : '—'}
                         </td>
                         <td className="py-2 px-3 text-slate-300">{log.staffName}</td>
                         <td className="py-2 px-3 text-slate-400">{log.notes || '—'}</td>
@@ -2081,7 +2121,7 @@ export const Form3CustomerChange: React.FC<Form3CustomerChangeProps> = ({
                           )}
                         </td>
                         <td className="py-2 px-3 text-right font-mono-num font-black text-orange-400">
-                          ${cr.amount.toFixed(2)}
+                          ${(Number(cr.amount ?? (cr as any).out) || 0).toFixed(2)}
                         </td>
                         <td className="py-2 px-3 text-slate-200">{cr.itemDescription}</td>
                         <td className="py-2 px-3 text-slate-400 font-mono-num">{cr.dueDate || '—'}</td>
@@ -2245,9 +2285,40 @@ export const Form3CustomerChange: React.FC<Form3CustomerChangeProps> = ({
       />
 
       {/* ==================== PRINT VOUCHER SLIP MODAL ==================== */}
-      {voucherData && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn">
-          <div className="w-full max-w-sm bg-white text-slate-900 rounded-3xl p-6 shadow-2xl font-mono text-xs space-y-4 animate-scaleUp border border-slate-300">
+      <AppModal
+        isOpen={Boolean(voucherData)}
+        onClose={() => setVoucherData(null)}
+        title="Customer Transaction Voucher"
+        subtitle={voucherData ? voucherData.type.toUpperCase() : undefined}
+        headerIcon={<Printer className="w-4 h-4 text-purple-600" />}
+        theme="light"
+        maxWidthClass="max-w-sm"
+        modalId="form3_voucher_slip_modal"
+        headerClassName="no-print"
+        bodyClassName="p-6 font-mono text-xs space-y-4 text-slate-900"
+        footerClassName="no-print"
+        footer={
+          <div className="flex items-center justify-between gap-2 w-full">
+            <button
+              type="button"
+              onClick={() => setVoucherData(null)}
+              className="w-1/2 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold"
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="w-1/2 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center justify-center space-x-1"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Print Slip</span>
+            </button>
+          </div>
+        }
+      >
+        {voucherData && (
+          <>
             <div className="text-center border-b border-dashed border-slate-400 pb-3">
               <h2 className="font-black text-sm tracking-tight text-slate-950 uppercase">
                 SAIMETRIC ENERGY SYSTEMS
@@ -2284,22 +2355,22 @@ export const Form3CustomerChange: React.FC<Form3CustomerChangeProps> = ({
             </div>
 
             <div className="border-t border-b border-dashed border-slate-400 py-3 space-y-1.5 text-xs">
-              {voucherData.amountIn !== undefined && voucherData.amountIn > 0 && (
+              {(Number(voucherData.amountIn) || 0) > 0 && (
                 <div className="flex justify-between font-bold text-emerald-700">
                   <span>Cash IN:</span>
-                  <span>${voucherData.amountIn.toFixed(2)}</span>
+                  <span>${(Number(voucherData.amountIn) || 0).toFixed(2)}</span>
                 </div>
               )}
-              {voucherData.amountOut !== undefined && voucherData.amountOut > 0 && (
+              {(Number(voucherData.amountOut) || 0) > 0 && (
                 <div className="flex justify-between font-bold text-rose-700">
                   <span>Cash OUT:</span>
-                  <span>${voucherData.amountOut.toFixed(2)}</span>
+                  <span>${(Number(voucherData.amountOut) || 0).toFixed(2)}</span>
                 </div>
               )}
               {voucherData.amount !== undefined && (
                 <div className="flex justify-between font-black text-sm text-slate-950">
                   <span>Credit Total:</span>
-                  <span>${voucherData.amount.toFixed(2)}</span>
+                  <span>${(Number(voucherData.amount) || 0).toFixed(2)}</span>
                 </div>
               )}
               {voucherData.description && (
@@ -2313,27 +2384,9 @@ export const Form3CustomerChange: React.FC<Form3CustomerChangeProps> = ({
               <p>Thank you for your business!</p>
               <p>*** System Verified Record ***</p>
             </div>
-
-            <div className="pt-2 flex items-center justify-between no-print gap-2">
-              <button
-                type="button"
-                onClick={() => setVoucherData(null)}
-                className="w-1/2 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="w-1/2 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center justify-center space-x-1"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Print Slip</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AppModal>
     </div>
   );
 };

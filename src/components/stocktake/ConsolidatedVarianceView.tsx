@@ -33,6 +33,7 @@ import {
 } from '../../types';
 import { getZoneAssignments } from '../../db/roomDatabase';
 import { formatUnitCost } from '../../utils/inventoryMath';
+import { AppModal } from '../ui/AppModal';
 
 interface ConsolidatedVarianceViewProps {
   session: StocktakeSession;
@@ -1127,47 +1128,28 @@ export const ConsolidatedVarianceView: React.FC<ConsolidatedVarianceViewProps> =
 
       {/* Segment Count Breakdown Modal (opened by clicking any counted quantity) */}
       {activeBreakdownItem && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setBreakdownItemId(null)}
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Segment count breakdown for ${activeBreakdownItem.itemName}`}
-        >
-          <div
-            className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="px-4 py-3.5 bg-slate-800/90 border-b border-slate-700 flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-blue-400">
-                  <Layers className="w-3.5 h-3.5 shrink-0" />
-                  <span>Segment Count Breakdown</span>
-                </div>
-                <h3 className="text-sm font-bold text-white mt-0.5 break-words">
-                  {activeBreakdownItem.itemName}
-                </h3>
-                <div className="text-[11px] font-mono text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
-                  <span className="text-slate-300">{activeBreakdownItem.sku}</span>
-                  <span>•</span>
-                  <span>{activeBreakdownItem.category}</span>
-                  <span>•</span>
-                  <span>{activeBreakdownItem.unitsPerCase || 1} ea/cs</span>
-                </div>
-              </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => setBreakdownItemId(null)}
+          title={activeBreakdownItem.itemName}
+          headerMeta={`Segment Count Breakdown • ${activeBreakdownItem.sku}`}
+          subtitle={`${activeBreakdownItem.category} • ${activeBreakdownItem.unitsPerCase || 1} ea/cs`}
+          headerIcon={<Layers className="w-4 h-4 text-blue-400" />}
+          maxWidthClass="max-w-md"
+          panelClassName="border-slate-700"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-4 space-y-3.5"
+          footer={
+            <div className="flex justify-end">
               <button
                 type="button"
                 onClick={() => setBreakdownItemId(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700 transition shrink-0"
-                aria-label="Close segment breakdown"
+                className="px-4 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-xs font-semibold transition cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                Close
               </button>
             </div>
-
-            {/* Modal Body */}
-            <div className="p-4 space-y-3.5 max-h-[70vh] overflow-y-auto">
+          }
+        >
               {activeBreakdownItem.segmentBreakdown && activeBreakdownItem.segmentBreakdown.length > 0 ? (
                 <div className="space-y-2">
                   {activeBreakdownItem.segmentBreakdown.map((sb, idx) => (
@@ -1289,20 +1271,7 @@ export const ConsolidatedVarianceView: React.FC<ConsolidatedVarianceViewProps> =
                   </div>
                 </div>
               </div>
-            </div>
-
-            {/* Modal Footer */}
-            <div className="px-4 py-3 bg-slate-800/70 border-t border-slate-700 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setBreakdownItemId(null)}
-                className="px-4 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-xs font-semibold transition"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
+        </AppModal>
       )}
     </div>
   );

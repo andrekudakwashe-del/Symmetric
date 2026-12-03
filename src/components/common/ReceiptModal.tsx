@@ -35,10 +35,12 @@ import {
   getCurrentBranch,
   getCompanies,
   getBranches,
+  toDateStringSafe,
 } from '../../db/roomDatabase';
 import { BluetoothPrinterModal } from './BluetoothPrinterModal';
 import { SyncStatusDot } from './SyncStatusDot';
 import { retrySyncInvoice } from '../../services/googleSheetsSync';
+import { AppModal } from '../ui/AppModal';
 
 interface ReceiptModalProps {
   isOpen: boolean;
@@ -215,10 +217,19 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
 
     try {
       setIsPrinting(true);
+      const invoiceBusinessDate = toDateStringSafe(invoice.date);
+      const invoiceClockDate = toDateStringSafe(invoice.timestamp);
+      const formattedReceiptTime = invoice.timestamp
+        ? new Date(invoice.timestamp).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })
+        : (invoice.date || new Date().toLocaleString());
       const res = await bluetoothPrinter.printReceipt(
         {
           invoiceId: invoice.id,
-          date: invoice.timestamp || invoice.date || new Date().toLocaleString(),
+          date: formattedReceiptTime,
+          businessDate:
+            invoiceBusinessDate && invoiceClockDate && invoiceBusinessDate !== invoiceClockDate
+              ? invoiceBusinessDate
+              : undefined,
           cashierName: invoice.staffName || 'Cashier',
           customerName: invoice.customerName,
           items: invoice.items.map((i) => ({
@@ -374,83 +385,174 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
     );
   };
 
+  const receiptFooter = (
+    <div className="space-y-2.5">
+      <div className="flex items-center space-x-2.5">
+        {/* Primary Action: Big "Print Receipt" Button */}
+        <button
+          id="btn-print-receipt"
+          type="button"
+          onClick={handlePrintReceipt}
+          disabled={isPrinting}
+          className="flex-1 py-3.5 px-4 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-700 hover:to-indigo-700 text-white font-black text-sm tracking-wide shadow-lg shadow-blue-600/25 flex items-center justify-center space-x-2 transition transform active:scale-95 disabled:opacity-50"
+        >
+          <Printer className="w-4 h-4" />
+          <span>
+            {isPrinting
+              ? 'Printing...'
+              : isCurrentJobQueued
+              ? 'Queued (Auto-Prints on Power On)'
+              : `Print Receipt (${paperWidth})`}
+          </span>
+        </button>
+
+        {onExchange && invoice && invoice.status !== 'Refunded' && invoice.status !== 'Voided' && (
+          <button
+            id="btn-exchange-receipt"
+            type="button"
+            onClick={() => {
+              onClose();
+              onExchange(invoice);
+            }}
+            className="py-3.5 px-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-black text-sm flex items-center justify-center space-x-1.5 shadow-md shadow-indigo-600/20 transition transform active:scale-95"
+            title="Exchange Item (Square/Lightspeed POS item replacement without voiding receipt)"
+          >
+            <ArrowLeftRight className="w-4 h-4" />
+            <span className="hidden sm:inline">Exchange</span>
+          </button>
+        )}
+
+        {/* WhatsApp Share Button */}
+        <button
+          id="btn-share-receipt"
+          type="button"
+          onClick={handleShareWhatsApp}
+          className="py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-black text-sm flex items-center justify-center space-x-1.5 shadow-md shadow-emerald-600/20 transition transform active:scale-95"
+          title="Send receipt slip via WhatsApp"
+        >
+          <Share2 className="w-4 h-4" />
+          <span className="hidden sm:inline">WhatsApp</span>
+        </button>
+      </div>
+
+      {/* Quick Printer Re-pair & Pair Controls (Instant Recovery on Print Failure) */}
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          id="btn-receipt-repair-printer"
+          type="button"
+          onClick={() => handleBluetoothPrinterAction('repair')}
+          disabled={isPrinting || isPrinterActionBusy !== null}
+          className="py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 active:bg-amber-200 border border-amber-200 text-amber-900 font-extrabold text-xs flex items-center justify-center space-x-1.5 transition active:scale-95 disabled:opacity-50"
+          title="Re-pair or refresh Bluetooth thermal printer connection"
+        >
+          <RefreshCw
+            className={`w-3.5 h-3.5 text-amber-700 ${
+              isPrinterActionBusy === 'repair' ? 'animate-spin' : ''
+            }`}
+          />
+          <span>
+            {isPrinterActionBusy === 'repair' ? 'Re-pairing...' : 'Re-pair Printer'}
+          </span>
+        </button>
+
+        <button
+          id="btn-receipt-pair-printer"
+          type="button"
+          onClick={() => handleBluetoothPrinterAction('pair')}
+          disabled={isPrinting || isPrinterActionBusy !== null}
+          className="py-2.5 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 active:bg-blue-200 border border-blue-200 text-blue-900 font-extrabold text-xs flex items-center justify-center space-x-1.5 transition active:scale-95 disabled:opacity-50"
+          title="Pair a new or switched Bluetooth thermal printer"
+        >
+          <Bluetooth
+            className={`w-3.5 h-3.5 text-blue-700 ${
+              isPrinterActionBusy === 'pair' ? 'animate-pulse' : ''
+            }`}
+          />
+          <span>
+            {isPrinterActionBusy === 'pair' ? 'Pairing...' : 'Pair Printer'}
+          </span>
+        </button>
+      </div>
+
+      {/* "Done / Next Sale" Button */}
+      <button
+        id="btn-done-receipt"
+        type="button"
+        onClick={onClose}
+        className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center space-x-1.5 transition active:scale-98"
+      >
+        <span>Done &bull; Start Next Sale</span>
+        <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
+      </button>
+    </div>
+  );
+
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-sm animate-fadeIn select-none">
-        <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden text-slate-900 flex flex-col max-h-[92vh] border border-slate-200 animate-scaleUp">
-          
-          {/* 1. Header: Friendly Sale Completion Status */}
-          <div className="bg-slate-50 px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-            <div className="flex items-center space-x-2.5">
-              <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-black text-slate-900 leading-tight">
-                  Sale Receipt Preview
-                </h3>
-                <div className="flex items-center gap-2 text-[11px] text-slate-500 font-medium flex-wrap">
-                  <span>Invoice #{invoice.id} • {effectiveStoreName}</span>
-                  <SyncStatusDot
-                    isSynced={invoice.synced}
-                    syncStatus={(invoice as any).syncStatus}
-                    timestamp={invoice.timestamp}
-                    invoiceId={invoice.id}
-                    invoiceType="sale"
-                    onRetry={() => retrySyncInvoice(invoice.id, 'sale')}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Quick Actions & Close */}
-            <div className="flex items-center space-x-1.5">
-              {/* Paper Width Switcher */}
-              <div className="bg-slate-200/80 p-0.5 rounded-lg flex items-center text-[10px] font-bold">
-                <button
-                  type="button"
-                  onClick={() => handlePaperWidthChange('58mm')}
-                  className={`px-2 py-0.5 rounded-md transition ${
-                    paperWidth === '58mm'
-                      ? 'bg-white text-slate-900 shadow-xs font-black'
-                      : 'text-slate-500 hover:text-slate-900'
-                  }`}
-                >
-                  58mm
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handlePaperWidthChange('80mm')}
-                  className={`px-2 py-0.5 rounded-md transition ${
-                    paperWidth === '80mm'
-                      ? 'bg-white text-slate-900 shadow-xs font-black'
-                      : 'text-slate-500 hover:text-slate-900'
-                  }`}
-                >
-                  80mm
-                </button>
-              </div>
-
-              {/* Printer Settings Gear */}
+      <AppModal
+        isOpen={isOpen}
+        onClose={onClose}
+        modalId="receipt_modal"
+        theme="light"
+        maxWidthClass="max-w-md"
+        title="Sale Receipt Preview"
+        headerMeta={`Invoice #${invoice.id} • ${effectiveStoreName}`}
+        headerIcon={
+          <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+        }
+        headerActions={
+          <button
+            type="button"
+            onClick={() => setShowConfigModal(true)}
+            className="w-10 h-10 rounded-xl bg-slate-200/80 hover:bg-slate-300/80 text-slate-700 border border-slate-300/80 flex items-center justify-center transition"
+            title="Bluetooth Printer Setup & Automatic Connection"
+            aria-label="Bluetooth Printer Setup"
+          >
+            <Settings className="w-4 h-4" />
+          </button>
+        }
+        headerTabs={
+          <div className="flex items-center justify-between gap-2 pt-0.5">
+            <SyncStatusDot
+              isSynced={invoice.synced}
+              syncStatus={(invoice as any).syncStatus}
+              timestamp={invoice.timestamp}
+              invoiceId={invoice.id}
+              invoiceType="sale"
+              onRetry={() => retrySyncInvoice(invoice.id, 'sale')}
+            />
+            <div className="bg-slate-200/80 p-0.5 rounded-lg flex items-center text-[10px] font-bold shrink-0">
               <button
                 type="button"
-                onClick={() => setShowConfigModal(true)}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
-                title="Bluetooth Printer Setup & Automatic Connection"
+                onClick={() => handlePaperWidthChange('58mm')}
+                className={`px-2.5 py-1 rounded-md transition ${
+                  paperWidth === '58mm'
+                    ? 'bg-white text-slate-900 shadow-xs font-black'
+                    : 'text-slate-500 hover:text-slate-900'
+                }`}
               >
-                <Settings className="w-4 h-4" />
+                58mm
               </button>
-
               <button
                 type="button"
-                onClick={onClose}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
-                title="Close"
+                onClick={() => handlePaperWidthChange('80mm')}
+                className={`px-2.5 py-1 rounded-md transition ${
+                  paperWidth === '80mm'
+                    ? 'bg-white text-slate-900 shadow-xs font-black'
+                    : 'text-slate-500 hover:text-slate-900'
+                }`}
               >
-                <X className="w-4 h-4" />
+                80mm
               </button>
             </div>
           </div>
+        }
+        bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden select-none"
+        footer={receiptFooter}
+        footerClassName="bg-white border-slate-200 p-3.5 sm:p-4"
+      >
 
           {/* 2. Highlights Banner (Customer Change Due & Credit Summary) */}
           <div className="bg-gradient-to-r from-emerald-50 via-teal-50/70 to-emerald-50 px-5 py-3 border-b border-emerald-100 flex items-center justify-between">
@@ -627,6 +729,19 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                     })}
                   </span>
                 </div>
+                {(() => {
+                  const bizDate = toDateStringSafe(invoice.date);
+                  const clkDate = toDateStringSafe(invoice.timestamp);
+                  if (bizDate && clkDate && bizDate !== clkDate) {
+                    return (
+                      <div className="flex justify-between">
+                        <span className="text-slate-500 font-sans">TRADING DAY:</span>
+                        <span className="font-bold font-mono text-indigo-700">{bizDate}</span>
+                      </div>
+                    );
+                  }
+                  return null;
+                })()}
                 <div className="flex justify-between">
                   <span className="text-slate-500 font-sans">CUSTOMER:</span>
                   <span className="font-bold truncate max-w-[170px]">
@@ -845,108 +960,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
             </div>
           </div>
 
-          {/* 5. User-Friendly Action Bar: Quick Print, Share & Done */}
-          <div className="p-4 bg-white border-t border-slate-200 space-y-2.5">
-            <div className="flex items-center space-x-2.5">
-              {/* Primary Action: Big "Print Receipt" Button */}
-              <button
-                id="btn-print-receipt"
-                type="button"
-                onClick={handlePrintReceipt}
-                disabled={isPrinting}
-                className="flex-1 py-3.5 px-4 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-700 hover:to-indigo-700 text-white font-black text-sm tracking-wide shadow-lg shadow-blue-600/25 flex items-center justify-center space-x-2 transition transform active:scale-95 disabled:opacity-50"
-              >
-                <Printer className="w-4 h-4" />
-                <span>
-                  {isPrinting
-                    ? 'Printing...'
-                    : isCurrentJobQueued
-                    ? 'Queued (Auto-Prints on Power On)'
-                    : `Print Receipt (${paperWidth})`}
-                </span>
-              </button>
-
-              {onExchange && invoice && invoice.status !== 'Refunded' && invoice.status !== 'Voided' && (
-                <button
-                  id="btn-exchange-receipt"
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onExchange(invoice);
-                  }}
-                  className="py-3.5 px-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-black text-sm flex items-center justify-center space-x-1.5 shadow-md shadow-indigo-600/20 transition transform active:scale-95"
-                  title="Exchange Item (Square/Lightspeed POS item replacement without voiding receipt)"
-                >
-                  <ArrowLeftRight className="w-4 h-4" />
-                  <span className="hidden sm:inline">Exchange</span>
-                </button>
-              )}
-
-              {/* WhatsApp Share Button */}
-              <button
-                id="btn-share-receipt"
-                type="button"
-                onClick={handleShareWhatsApp}
-                className="py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-black text-sm flex items-center justify-center space-x-1.5 shadow-md shadow-emerald-600/20 transition transform active:scale-95"
-                title="Send receipt slip via WhatsApp"
-              >
-                <Share2 className="w-4 h-4" />
-                <span className="hidden sm:inline">WhatsApp</span>
-              </button>
-            </div>
-
-            {/* Quick Printer Re-pair & Pair Controls (Instant Recovery on Print Failure) */}
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                id="btn-receipt-repair-printer"
-                type="button"
-                onClick={() => handleBluetoothPrinterAction('repair')}
-                disabled={isPrinting || isPrinterActionBusy !== null}
-                className="py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 active:bg-amber-200 border border-amber-200 text-amber-900 font-extrabold text-xs flex items-center justify-center space-x-1.5 transition active:scale-95 disabled:opacity-50"
-                title="Re-pair or refresh Bluetooth thermal printer connection"
-              >
-                <RefreshCw
-                  className={`w-3.5 h-3.5 text-amber-700 ${
-                    isPrinterActionBusy === 'repair' ? 'animate-spin' : ''
-                  }`}
-                />
-                <span>
-                  {isPrinterActionBusy === 'repair' ? 'Re-pairing...' : 'Re-pair Printer'}
-                </span>
-              </button>
-
-              <button
-                id="btn-receipt-pair-printer"
-                type="button"
-                onClick={() => handleBluetoothPrinterAction('pair')}
-                disabled={isPrinting || isPrinterActionBusy !== null}
-                className="py-2.5 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 active:bg-blue-200 border border-blue-200 text-blue-900 font-extrabold text-xs flex items-center justify-center space-x-1.5 transition active:scale-95 disabled:opacity-50"
-                title="Pair a new or switched Bluetooth thermal printer"
-              >
-                <Bluetooth
-                  className={`w-3.5 h-3.5 text-blue-700 ${
-                    isPrinterActionBusy === 'pair' ? 'animate-pulse' : ''
-                  }`}
-                />
-                <span>
-                  {isPrinterActionBusy === 'pair' ? 'Pairing...' : 'Pair Printer'}
-                </span>
-              </button>
-            </div>
-
-            {/* "Done / Next Sale" Button */}
-            <button
-              id="btn-done-receipt"
-              type="button"
-              onClick={onClose}
-              className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center space-x-1.5 transition active:scale-98"
-            >
-              <span>Done &bull; Start Next Sale</span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
-            </button>
-          </div>
-        </div>
-      </div>
+      </AppModal>
 
       {/* Printer Setup Modal (Only opened when user explicitly clicks the Settings gear icon) */}
       {showConfigModal && (

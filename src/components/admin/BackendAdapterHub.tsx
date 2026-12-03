@@ -29,6 +29,7 @@ import {
   Unplug,
 } from 'lucide-react';
 import { Company } from '../../data/saasData';
+import { AppModal } from '../ui/AppModal';
 import {
   BackendType,
   BackendAuthMode,
@@ -1502,60 +1503,66 @@ export const BackendAdapterHub: React.FC<BackendAdapterHubProps> = ({ onShowToas
       </div>
 
       {/* Confirmation Modal for 1-Click Rollback */}
-      {confirmRollbackBackup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-md bg-slate-900 border border-rose-500/40 rounded-2xl p-5 shadow-2xl space-y-4">
-            <div className="flex items-center gap-3 pb-3 border-b border-slate-800 text-rose-400">
-              <div className="p-2.5 rounded-xl bg-rose-500/20 text-rose-400">
-                <ShieldAlert className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="font-bold text-white text-base">Emergency Rollback Confirmation</h3>
-                <p className="text-xs text-rose-300">Point-in-Time Database Restoration</p>
-              </div>
-            </div>
-
-            <div className="text-xs text-slate-300 space-y-2">
-              <p>
-                You are about to restore <strong>{confirmRollbackBackup.companyName}</strong> to recovery point{' '}
-                <strong className="text-white">"{confirmRollbackBackup.label}"</strong> created on{' '}
-                <span className="font-mono text-amber-300">
-                  {new Date(confirmRollbackBackup.createdAt).toLocaleString()}
-                </span>.
-              </p>
-              <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 text-[11px] font-mono text-slate-400 space-y-1">
-                <div>Total Entities to Re-hydrate: {confirmRollbackBackup.totalRecords}</div>
-                <div>Sales Orders: {confirmRollbackBackup.snapshot.metrics.totalSales}</div>
-                <div>Inventory Items: {confirmRollbackBackup.snapshot.metrics.totalInventoryItems}</div>
-                <div>Integrity Checksum: {confirmRollbackBackup.checksum}</div>
-              </div>
-              <p className="text-rose-300 text-[11px]">
-                ⚠ Current operational records created after this checkpoint will be replaced with the snapshot data.
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
-              <button
-                type="button"
-                onClick={() => setConfirmRollbackBackup(null)}
-                disabled={isRollingBack}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleExecuteRollback}
-                disabled={isRollingBack}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-lg shadow-rose-600/20"
-              >
-                <Undo2 className={`w-3.5 h-3.5 ${isRollingBack ? 'animate-spin' : ''}`} />
-                <span>{isRollingBack ? 'Restoring Database...' : 'Confirm & Restore'}</span>
-              </button>
-            </div>
+      <AppModal
+        isOpen={!!confirmRollbackBackup}
+        onClose={() => {
+          if (!isRollingBack) setConfirmRollbackBackup(null);
+        }}
+        title="Emergency Rollback Confirmation"
+        subtitle="Point-in-Time Database Restoration"
+        headerIcon={
+          <div className="p-2 rounded-xl bg-rose-500/20 text-rose-400">
+            <ShieldAlert className="w-5 h-5" />
           </div>
-        </div>
-      )}
+        }
+        maxWidthClass="max-w-md"
+        panelClassName="border-rose-500/40"
+        zIndexClass="z-[70]"
+        closeOnBackdrop={!isRollingBack}
+        modalId="backend_adapter_rollback_confirm"
+        footer={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <button
+              type="button"
+              onClick={() => setConfirmRollbackBackup(null)}
+              disabled={isRollingBack}
+              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleExecuteRollback}
+              disabled={isRollingBack}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-lg shadow-rose-600/20"
+            >
+              <Undo2 className={`w-3.5 h-3.5 ${isRollingBack ? 'animate-spin' : ''}`} />
+              <span>{isRollingBack ? 'Restoring Database...' : 'Confirm & Restore'}</span>
+            </button>
+          </div>
+        }
+      >
+        {confirmRollbackBackup && (
+          <div className="text-xs text-slate-300 space-y-2">
+            <p>
+              You are about to restore <strong>{confirmRollbackBackup.companyName}</strong> to recovery point{' '}
+              <strong className="text-white">"{confirmRollbackBackup.label}"</strong> created on{' '}
+              <span className="font-mono text-amber-300">
+                {new Date(confirmRollbackBackup.createdAt).toLocaleString()}
+              </span>.
+            </p>
+            <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 text-[11px] font-mono text-slate-400 space-y-1">
+              <div>Total Entities to Re-hydrate: {confirmRollbackBackup.totalRecords}</div>
+              <div>Sales Orders: {confirmRollbackBackup.snapshot.metrics.totalSales}</div>
+              <div>Inventory Items: {confirmRollbackBackup.snapshot.metrics.totalInventoryItems}</div>
+              <div>Integrity Checksum: {confirmRollbackBackup.checksum}</div>
+            </div>
+            <p className="text-rose-300 text-[11px]">
+              ⚠ Current operational records created after this checkpoint will be replaced with the snapshot data.
+            </p>
+          </div>
+        )}
+      </AppModal>
 
       {/* Migration Wizard Modal */}
       {isWizardOpen && (

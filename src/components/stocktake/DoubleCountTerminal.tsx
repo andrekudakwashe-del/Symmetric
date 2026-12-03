@@ -30,6 +30,7 @@ import {
   Pencil,
   AlertTriangle,
 } from 'lucide-react';
+import { AppModal } from '../ui/AppModal';
 import {
   StocktakeSession,
   StocktakeSegment,
@@ -1573,22 +1574,45 @@ export const DoubleCountTerminal: React.FC<DoubleCountTerminalProps> = ({
 
       {/* Irreversible Finalize Confirmation Modal WITH Counted Items + Base Units Verification Preview */}
       {confirmFinalizeOpen && !isSlotFinalized && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-amber-600/60 rounded-2xl w-full max-w-2xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
-            {/* Modal Header */}
-            <div className="px-6 py-4 bg-slate-800/90 border-b border-slate-700 flex items-start gap-3 shrink-0">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-400 flex items-center justify-center shrink-0">
-                <ShieldAlert className="w-5 h-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h3 className="text-base font-bold text-white">
-                  Review & Finalize Count {counterSlot} Permanently?
-                </h3>
-                <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                  Verify every counted item and its <strong>Total Base Units</strong> below to make sure nothing was missed or mistyped. Once finalized, counts lock immediately.
-                </p>
-              </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => {
+            setConfirmFinalizeOpen(false);
+            setFinalizeSearchQuery('');
+          }}
+          title={`Review & Finalize Count ${counterSlot} Permanently?`}
+          subtitle="Verify every counted item and its Total Base Units below. Once finalized, counts lock immediately."
+          headerIcon={
+            <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-400 flex items-center justify-center">
+              <ShieldAlert className="w-5 h-5" />
             </div>
+          }
+          maxWidthClass="max-w-2xl"
+          panelClassName="border-amber-600/60"
+          bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
+          footer={
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmFinalizeOpen(false);
+                  setFinalizeSearchQuery('');
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 transition cursor-pointer"
+              >
+                Go Back & Edit
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSubmit()}
+                className="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg flex items-center gap-1.5 transition cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                Yes, Finalize & Lock Count {counterSlot}
+              </button>
+            </div>
+          }
+        >
 
             {/* Summary KPI Strip */}
             <div className="px-6 py-3 bg-slate-950/80 border-b border-slate-800 grid grid-cols-3 gap-3 shrink-0">
@@ -1715,53 +1739,25 @@ export const DoubleCountTerminal: React.FC<DoubleCountTerminalProps> = ({
               )}
             </div>
 
-            {/* Modal Footer */}
-            <div className="px-6 py-4 bg-slate-800/90 border-t border-slate-700 flex flex-wrap items-center justify-between gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirmFinalizeOpen(false);
-                  setFinalizeSearchQuery('');
-                }}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 transition"
-              >
-                Go Back & Edit
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSubmit()}
-                className="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg flex items-center gap-1.5 transition"
-              >
-                <Lock className="w-3.5 h-3.5" />
-                Yes, Finalize & Lock Count {counterSlot}
-              </button>
-            </div>
-          </div>
-        </div>
+        </AppModal>
       )}
 
       {/* Casual Worker 4-Digit PIN Modal */}
       {showCasualPinModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center">
-                  <KeyRound className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white">Casual Worker PIN Login</h3>
-                  <p className="text-[11px] text-slate-400">4-digit device authentication</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowCasualPinModal(false)}
-                className="text-slate-400 hover:text-white"
-              >
-                ✕
-              </button>
+        <AppModal
+          isOpen={true}
+          onClose={() => setShowCasualPinModal(false)}
+          title="Casual Worker PIN Login"
+          subtitle="4-digit device authentication"
+          headerIcon={
+            <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center">
+              <KeyRound className="w-4 h-4" />
             </div>
+          }
+          maxWidthClass="max-w-sm"
+          panelClassName="border-slate-700"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 space-y-4"
+        >
 
             <form onSubmit={handleCasualPinLogin} className="space-y-3.5">
               {sessionCasuals.length > 0 && (
@@ -1823,8 +1819,7 @@ export const DoubleCountTerminal: React.FC<DoubleCountTerminalProps> = ({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </AppModal>
       )}
     </div>
   );

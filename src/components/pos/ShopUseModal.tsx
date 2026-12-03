@@ -31,6 +31,7 @@ import {
   BadgePercent,
   CheckCircle2,
 } from 'lucide-react';
+import { AppModal } from '../ui/AppModal';
 
 interface ShopUseModalProps {
   isOpen: boolean;
@@ -329,93 +330,85 @@ export const ShopUseModal: React.FC<ShopUseModalProps> = ({ isOpen, onClose, cur
 
   if (!isOpen) return null;
 
+  const modeTabs = (
+    <div className="flex bg-slate-900 border border-slate-800 rounded-xl p-1 text-xs w-full sm:w-auto">
+      <button
+        type="button"
+        onClick={() => setActiveTab('register')}
+        className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-lg font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+          activeTab === 'register'
+            ? 'bg-amber-500 text-slate-950 shadow'
+            : 'text-slate-400 hover:text-white'
+        }`}
+      >
+        <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
+        <span>Register POS</span>
+        {cart.length > 0 && (
+          <span className="px-1.5 py-0.2 rounded-md bg-slate-950/30 text-[10px] font-black">
+            {totalQuantity}
+          </span>
+        )}
+      </button>
+      <button
+        type="button"
+        onClick={() => setActiveTab('pending')}
+        className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-lg font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+          activeTab === 'pending'
+            ? 'bg-amber-500 text-slate-950 shadow'
+            : 'text-slate-400 hover:text-white'
+        }`}
+      >
+        <Clock className="w-3.5 h-3.5 shrink-0" />
+        <span>Pending &amp; History</span>
+        {pendingRequests.length > 0 && (
+          <span className="w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center shrink-0">
+            {pendingRequests.length}
+          </span>
+        )}
+      </button>
+    </div>
+  );
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-5xl overflow-hidden shadow-2xl text-white flex flex-col max-h-[92vh]">
-        {/* Header */}
-        <div className="p-4 border-b border-slate-800 bg-slate-950 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-slate-950 shadow-md">
-              <Utensils className="w-5 h-5 font-bold" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-black tracking-tight">Shop Use &amp; Internal Consumption</h3>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold border border-amber-500/30 font-mono">
-                  Non-Cash • Affects P&amp;L Profit • Stock at Cost
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Goods taken to provide meals for staff or supplies. Non-cash transaction: affects profit in P&amp;L, zero cash outflow from drawer.
-              </p>
-            </div>
+    <>
+      <AppModal
+        isOpen={isOpen}
+        onClose={onClose}
+        modalId="shop_use_modal"
+        title="Shop Use & Internal Consumption"
+        headerMeta="Non-Cash · Affects P&L Profit · Stock at Cost"
+        subtitle="Goods taken for staff meals, owner groceries, or store supplies with zero cash drawer outflow."
+        headerIcon={
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-slate-950 shadow-md">
+            <Utensils className="w-4 h-4 sm:w-5 sm:h-5 font-bold" />
           </div>
-
-          <div className="flex items-center space-x-2">
-            {/* View Mode Tabs */}
-            <div className="flex bg-slate-900 border border-slate-800 rounded-2xl p-1 text-xs">
-              <button
-                type="button"
-                onClick={() => setActiveTab('register')}
-                className={`px-3 py-1.5 rounded-xl font-bold transition flex items-center gap-1.5 ${
-                  activeTab === 'register'
-                    ? 'bg-amber-500 text-slate-950 shadow'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <ShoppingBag className="w-3.5 h-3.5" />
-                <span>Register POS</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('pending')}
-                className={`px-3 py-1.5 rounded-xl font-bold transition flex items-center gap-1.5 relative ${
-                  activeTab === 'pending'
-                    ? 'bg-amber-500 text-slate-950 shadow'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <Clock className="w-3.5 h-3.5" />
-                <span>Pending &amp; History</span>
-                {pendingRequests.length > 0 && (
-                  <span className="w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">
-                    {pendingRequests.length}
-                  </span>
-                )}
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-9 h-9 rounded-2xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-white transition"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
+        }
+        headerTabs={modeTabs}
+        maxWidthClass="max-w-5xl"
+        bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
+      >
         {/* Status Notice Banner */}
         {statusNotice && (
           <div
-            className={`p-3 text-xs flex items-center justify-between gap-2 border-b font-medium animate-fadeIn ${
+            className={`shrink-0 p-3 text-xs flex items-center justify-between gap-2 border-b font-medium animate-fadeIn ${
               statusNotice.type === 'success'
                 ? 'bg-emerald-950/70 border-emerald-800 text-emerald-200'
                 : 'bg-rose-950/70 border-rose-800 text-rose-200'
             }`}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               {statusNotice.type === 'success' ? (
                 <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
               ) : (
                 <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
               )}
-              <span>{statusNotice.text}</span>
+              <span className="break-words">{statusNotice.text}</span>
             </div>
             <button
               type="button"
               onClick={() => setStatusNotice(null)}
-              className="text-slate-400 hover:text-white"
+              className="text-slate-400 hover:text-white shrink-0 p-1 cursor-pointer"
+              aria-label="Dismiss status notice"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -424,9 +417,9 @@ export const ShopUseModal: React.FC<ShopUseModalProps> = ({ isOpen, onClose, cur
 
         {/* Tab 1: POS Register & Cart View */}
         {activeTab === 'register' && (
-          <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-y-auto lg:overflow-hidden">
             {/* LEFT: Product Catalog Panel (7 cols) */}
-            <div className="lg:col-span-7 p-4 border-r border-slate-800 flex flex-col overflow-hidden bg-slate-900/50">
+            <div className="lg:col-span-7 p-3.5 sm:p-4 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col lg:overflow-hidden bg-slate-900/50">
               {/* Search & Category Filter */}
               <div className="space-y-2 mb-3">
                 <div className="relative">
@@ -560,8 +553,8 @@ export const ShopUseModal: React.FC<ShopUseModalProps> = ({ isOpen, onClose, cur
             </div>
 
             {/* RIGHT: Register Cart & Processing (5 cols) */}
-            <div className="lg:col-span-5 p-4 flex flex-col justify-between overflow-hidden bg-slate-950">
-              <div className="space-y-3 flex-1 flex flex-col overflow-hidden">
+            <div className="lg:col-span-5 p-3.5 sm:p-4 flex flex-col justify-between lg:overflow-hidden bg-slate-950">
+              <div className="space-y-3 flex-1 flex flex-col lg:overflow-hidden">
                 {/* Consumption Category Selector */}
                 <div>
                   <label className="text-[11px] font-bold text-slate-400 block mb-1">Consumption Purpose</label>
@@ -1002,46 +995,54 @@ export const ShopUseModal: React.FC<ShopUseModalProps> = ({ isOpen, onClose, cur
             </div>
           </div>
         )}
-      </div>
+      </AppModal>
 
-      {/* Non-blocking Rejection Reason Dialog (replaces window.prompt) */}
-      {rejectingRequestId && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-slate-900 border border-rose-500/50 rounded-3xl p-5 max-w-md w-full shadow-2xl space-y-4 text-white">
-            <div className="flex items-center gap-2 text-rose-400 font-bold text-sm">
-              <AlertTriangle className="w-5 h-5 shrink-0" />
-              <span>Reject Request #{rejectingRequestId}</span>
-            </div>
-            <p className="text-xs text-slate-300">
-              Please enter the reason for rejecting this internal consumption request:
-            </p>
-            <input
-              type="text"
-              value={rejectionReasonInput}
-              onChange={(e) => setRejectionReasonInput(e.target.value)}
-              placeholder="Reason (e.g. Excessive / Not authorized)"
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-400 font-medium"
-              autoFocus
-            />
-            <div className="flex gap-2 justify-end pt-2">
-              <button
-                type="button"
-                onClick={() => setRejectingRequestId(null)}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmReject}
-                className="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow cursor-pointer"
-              >
-                Confirm Rejection
-              </button>
-            </div>
+      {/* Non-blocking Rejection Reason Dialog (LIFO nested AppModal) */}
+      <AppModal
+        isOpen={Boolean(rejectingRequestId)}
+        onClose={() => setRejectingRequestId(null)}
+        modalId="shop_use_reject_modal"
+        title={`Reject Request #${rejectingRequestId || ''}`}
+        headerIcon={
+          <div className="w-9 h-9 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400">
+            <AlertTriangle className="w-4 h-4" />
           </div>
-        </div>
-      )}
-    </div>
+        }
+        maxWidthClass="max-w-md"
+        zIndexClass="z-[60]"
+        panelClassName="border-rose-500/50"
+        bodyClassName="p-4 sm:p-5 space-y-4"
+        footer={
+          <div className="flex gap-2 justify-end">
+            <button
+              type="button"
+              onClick={() => setRejectingRequestId(null)}
+              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmReject}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow cursor-pointer"
+            >
+              Confirm Rejection
+            </button>
+          </div>
+        }
+      >
+        <p className="text-xs text-slate-300">
+          Please enter the reason for rejecting this internal consumption request:
+        </p>
+        <input
+          type="text"
+          value={rejectionReasonInput}
+          onChange={(e) => setRejectionReasonInput(e.target.value)}
+          placeholder="Reason (e.g. Excessive / Not authorized)"
+          className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-rose-400 font-medium"
+          autoFocus
+        />
+      </AppModal>
+    </>
   );
 };

@@ -17,6 +17,7 @@ import {
   getBranchFloorSegments,
   saveBranchFloorSegments,
 } from '../../db/roomDatabase';
+import { AppModal } from '../ui/AppModal';
 
 interface BranchSegmentsModalProps {
   branchId: string;
@@ -115,41 +116,55 @@ export const BranchSegmentsModal: React.FC<BranchSegmentsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
-      <div className="bg-slate-900 border border-slate-700/80 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-fadeIn">
-        {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-800 bg-slate-900/95 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
-              <MapPin className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-bold text-white">Branch Master Floor Segments Panel</h3>
-                {isFinalized ? (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-700 flex items-center gap-1">
-                    <Lock className="w-3 h-3" /> Finalized v{finalizedMeta.version || 1}
-                  </span>
-                ) : (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-950 text-amber-300 border border-amber-700">
-                    Draft Map
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                {branchName} ({branchId}) • Auto-hydrates new Weekly & Lockdown stocktakes & syncs via Hub
-              </p>
-            </div>
+    <AppModal
+      isOpen={true}
+      onClose={onClose}
+      modalId="branch_segments_modal"
+      maxWidthClass="max-w-3xl"
+      title="Branch Master Floor Segments Panel"
+      headerMeta={isFinalized ? `Finalized v${finalizedMeta.version || 1}` : 'Draft Map'}
+      subtitle={`${branchName} (${branchId}) • Auto-hydrates new Weekly & Lockdown stocktakes & syncs via Hub`}
+      headerIcon={
+        <div className="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
+          <MapPin className="w-5 h-5" />
+        </div>
+      }
+      panelClassName="border-slate-700/80"
+      bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="text-[11px] text-slate-400">
+            {rows.filter((r) => r.name.trim()).length} active segment(s) • Synced across branch devices via SyncCore
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSave(false)}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 flex items-center gap-1.5 transition"
+            >
+              <Save className="w-3.5 h-3.5" />
+              Save Draft Map
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSave(true)}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-900/30 flex items-center gap-1.5 transition"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              Finalize Branch Floor Map
+            </button>
+          </div>
         </div>
+      }
+    >
 
         {/* Meta strip */}
         {isFinalized && finalizedMeta.by && (
@@ -261,39 +276,6 @@ export const BranchSegmentsModal: React.FC<BranchSegmentsModalProps> = ({
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="px-5 py-4 border-t border-slate-800 bg-slate-950 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-[11px] text-slate-400">
-            {rows.filter((r) => r.name.trim()).length} active segment(s) • Synced across branch devices via SyncCore
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSave(false)}
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 flex items-center gap-1.5 transition"
-            >
-              <Save className="w-3.5 h-3.5" />
-              Save Draft Map
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSave(true)}
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-900/30 flex items-center gap-1.5 transition"
-            >
-              <Lock className="w-3.5 h-3.5" />
-              Finalize Branch Floor Map
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    </AppModal>
   );
 };

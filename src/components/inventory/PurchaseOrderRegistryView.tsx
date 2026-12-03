@@ -38,6 +38,7 @@ import {
 } from '../../services/purchaseOrderPrintService';
 import { bluetoothPrinter } from '../../services/bluetoothPrinter';
 import { PurchaseOrderEditorModal } from './PurchaseOrderEditorModal';
+import { AppModal } from '../ui/AppModal';
 import { formatPoLineRateLabel, resolvePoLinePackType } from '../../utils/purchaseOrderMath';
 
 interface PurchaseOrderRegistryViewProps {
@@ -835,35 +836,98 @@ export const PurchaseOrderRegistryView: React.FC<PurchaseOrderRegistryViewProps>
 
       {/* Purchase Order Detail Inspection Modal */}
       {viewingPo && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <h3 className="text-lg font-bold font-mono text-slate-900">{viewingPo.poNumber}</h3>
-                  <span
-                    className={`text-xs font-semibold uppercase tracking-wider ${
-                      (STATUS_META[viewingPo.status] || STATUS_META.DRAFT).textClass
-                    }`}
+        <AppModal
+          isOpen={true}
+          onClose={() => setViewingPo(null)}
+          title={viewingPo.poNumber}
+          headerMeta={(STATUS_META[viewingPo.status] || STATUS_META.DRAFT).label}
+          subtitle={`${viewingPo.supplierName} · Ordered ${viewingPo.orderDate} · Prepared by ${viewingPo.createdByName}`}
+          theme="light"
+          maxWidthClass="max-w-4xl"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 space-y-4"
+          footer={
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => handleDuplicatePo(viewingPo)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Duplicate</span>
+                </button>
+                {viewingPo.status !== 'RECEIVED' && viewingPo.status !== 'PARTIALLY_RECEIVED' && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteTarget(viewingPo)}
+                    className="px-3 py-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    {(STATUS_META[viewingPo.status] || STATUS_META.DRAFT).label}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {viewingPo.supplierName} &middot; Ordered {viewingPo.orderDate} &middot; Prepared by{' '}
-                  {viewingPo.createdByName}
-                </p>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{viewingPo.status === 'DRAFT' || viewingPo.status === 'REJECTED' ? 'Delete' : 'Cancel PO'}</span>
+                  </button>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => setViewingPo(null)}
-                className="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  disabled={printingPoId === viewingPo.id}
+                  onClick={() => handlePrint58mm(viewingPo)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>{printingPoId === viewingPo.id ? 'Printing...' : 'Print 58mm'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePrintA4(viewingPo)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Print A4</span>
+                </button>
+                {canApprove && (viewingPo.status === 'PENDING_APPROVAL' || viewingPo.status === 'DRAFT') && (
+                  <button
+                    type="button"
+                    onClick={() => handleApprove(viewingPo)}
+                    className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Approve PO</span>
+                  </button>
+                )}
+                {(viewingPo.status === 'APPROVED' || viewingPo.status === 'PARTIALLY_RECEIVED') &&
+                  onReceiveDirectGrv && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setViewingPo(null);
+                        onReceiveDirectGrv(viewingPo.id);
+                      }}
+                      className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Truck className="w-3.5 h-3.5" />
+                      <span>Receive (Direct GRV)</span>
+                    </button>
+                  )}
+                {(viewingPo.status === 'APPROVED' || viewingPo.status === 'PARTIALLY_RECEIVED') &&
+                  onReceiveNormalGrv && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setViewingPo(null);
+                        onReceiveNormalGrv(viewingPo.id);
+                      }}
+                      className="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <PackageCheck className="w-3.5 h-3.5" />
+                      <span>Receive (Normal GRV)</span>
+                    </button>
+                  )}
+              </div>
+            </div>
+          }
+        >
               {toast && (
                 <div
                   className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold flex items-center justify-between gap-3 ${
@@ -1027,161 +1091,86 @@ export const PurchaseOrderRegistryView: React.FC<PurchaseOrderRegistryViewProps>
                   </div>
                 </div>
               </div>
-            </div>
-
-            <div className="px-5 py-3.5 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => handleDuplicatePo(viewingPo)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>Duplicate</span>
-                </button>
-                {viewingPo.status !== 'RECEIVED' && viewingPo.status !== 'PARTIALLY_RECEIVED' && (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDeleteTarget(viewingPo)}
-                    className="px-3 py-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>{viewingPo.status === 'DRAFT' || viewingPo.status === 'REJECTED' ? 'Delete' : 'Cancel PO'}</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  disabled={printingPoId === viewingPo.id}
-                  onClick={() => handlePrint58mm(viewingPo)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>{printingPoId === viewingPo.id ? 'Printing...' : 'Print 58mm'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handlePrintA4(viewingPo)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>Print A4</span>
-                </button>
-                {canApprove && (viewingPo.status === 'PENDING_APPROVAL' || viewingPo.status === 'DRAFT') && (
-                  <button
-                    type="button"
-                    onClick={() => handleApprove(viewingPo)}
-                    className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Approve PO</span>
-                  </button>
-                )}
-                {(viewingPo.status === 'APPROVED' || viewingPo.status === 'PARTIALLY_RECEIVED') &&
-                  onReceiveDirectGrv && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setViewingPo(null);
-                        onReceiveDirectGrv(viewingPo.id);
-                      }}
-                      className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Truck className="w-3.5 h-3.5" />
-                      <span>Receive (Direct GRV)</span>
-                    </button>
-                  )}
-                {(viewingPo.status === 'APPROVED' || viewingPo.status === 'PARTIALLY_RECEIVED') &&
-                  onReceiveNormalGrv && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setViewingPo(null);
-                        onReceiveNormalGrv(viewingPo.id);
-                      }}
-                      className="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <PackageCheck className="w-3.5 h-3.5" />
-                      <span>Receive (Normal GRV)</span>
-                    </button>
-                  )}
-              </div>
-            </div>
-          </div>
-        </div>
+        </AppModal>
       )}
 
       {/* Reject Reason Modal */}
       {rejectTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl">
-            <h3 className="text-base font-bold text-slate-900">
-              Return Purchase Order {rejectTarget.poNumber}
-            </h3>
-            <p className="text-xs text-slate-500">
-              Provide a brief reason so the creator can revise quantities, flavours, or supplier pricing and resubmit.
-            </p>
-            <textarea
-              rows={3}
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="e.g. Reduce Orange cases from 20 to 10 and confirm supplier price..."
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-slate-500"
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setRejectTarget(null)}
-                className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmReject}
-                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer"
-              >
-                Return for Revision
-              </button>
-            </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => setRejectTarget(null)}
+          title={`Return Purchase Order ${rejectTarget.poNumber}`}
+          theme="light"
+          maxWidthClass="max-w-md"
+          zIndexClass="z-[60]"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 space-y-4"
+        >
+          <p className="text-xs text-slate-500">
+            Provide a brief reason so the creator can revise quantities, flavours, or supplier pricing and resubmit.
+          </p>
+          <textarea
+            rows={3}
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            placeholder="e.g. Reduce Orange cases from 20 to 10 and confirm supplier price..."
+            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-slate-500"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setRejectTarget(null)}
+              className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmReject}
+              className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer"
+            >
+              Return for Revision
+            </button>
           </div>
-        </div>
+        </AppModal>
       )}
 
       {/* Delete / Cancel Confirmation Modal */}
       {confirmDeleteTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl">
-            <h3 className="text-base font-bold text-slate-900">
-              {confirmDeleteTarget.status === 'DRAFT' || confirmDeleteTarget.status === 'REJECTED'
-                ? `Delete ${confirmDeleteTarget.poNumber}?`
-                : `Cancel ${confirmDeleteTarget.poNumber}?`}
-            </h3>
-            <p className="text-xs text-slate-600">
-              {confirmDeleteTarget.status === 'DRAFT' || confirmDeleteTarget.status === 'REJECTED'
-                ? 'This draft Purchase Order will be permanently removed.'
-                : 'This Purchase Order will be marked as CANCELLED and will no longer appear for GRV receiving.'}
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteTarget(null)}
-                className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold cursor-pointer"
-              >
-                Keep PO
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDeleteOrCancel}
-                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer"
-              >
-                Confirm
-              </button>
-            </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => setConfirmDeleteTarget(null)}
+          title={
+            confirmDeleteTarget.status === 'DRAFT' || confirmDeleteTarget.status === 'REJECTED'
+              ? `Delete ${confirmDeleteTarget.poNumber}?`
+              : `Cancel ${confirmDeleteTarget.poNumber}?`
+          }
+          theme="light"
+          maxWidthClass="max-w-md"
+          zIndexClass="z-[60]"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 space-y-4"
+        >
+          <p className="text-xs text-slate-600">
+            {confirmDeleteTarget.status === 'DRAFT' || confirmDeleteTarget.status === 'REJECTED'
+              ? 'This draft Purchase Order will be permanently removed.'
+              : 'This Purchase Order will be marked as CANCELLED and will no longer appear for GRV receiving.'}
+          </p>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteTarget(null)}
+              className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold cursor-pointer"
+            >
+              Keep PO
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmDeleteOrCancel}
+              className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer"
+            >
+              Confirm
+            </button>
           </div>
-        </div>
+        </AppModal>
       )}
     </div>
   );

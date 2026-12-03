@@ -30,6 +30,7 @@ import {
 import { BranchGrvPicker } from './BranchGrvPicker';
 import { AccountStatementModal, formatNativeAmount } from './AccountStatementModal';
 import { CommercialBanksModal } from './CommercialBanksModal';
+import { AppModal } from '../ui/AppModal';
 import {
   Building2,
   ShieldAlert,
@@ -371,15 +372,15 @@ export const OwnerHqCommandCenter: React.FC<OwnerHqCommandCenterProps> = ({
       reloadData();
 
       if (modalType === 'BANK_DEPOSIT') {
-        showToast(`Bank Deposit of $${created.amount.toFixed(2)} recorded into ${created.bank_name || 'Commercial Bank'}. Commercial Bank Balance updated.`);
+        showToast(`Bank Deposit of $${(Number(created.amount) || 0).toFixed(2)} recorded into ${created.bank_name || 'Commercial Bank'}. Commercial Bank Balance updated.`);
       } else if (modalType === 'BANK_WITHDRAWAL') {
-        showToast(`Bank Withdrawal of $${created.amount.toFixed(2)} from ${created.bank_name || 'Commercial Bank'} deposited into vault. Commercial Bank Balance updated.`);
+        showToast(`Bank Withdrawal of $${(Number(created.amount) || 0).toFixed(2)} from ${created.bank_name || 'Commercial Bank'} deposited into vault. Commercial Bank Balance updated.`);
       } else if (created.status === 'PENDING_ACCEPTANCE') {
-        showToast(`Till Float of $${created.amount.toFixed(2)} issued to ${created.recipient_name || 'Cashier'}. Awaiting Cashier PIN confirmation.`);
+        showToast(`Till Float of $${(Number(created.amount) || 0).toFixed(2)} issued to ${created.recipient_name || 'Cashier'}. Awaiting Cashier PIN confirmation.`);
       } else if (created.status === 'IN_TRANSIT') {
-        showToast(`HQ Transfer ${created.transfer_id} dispatched into Transit. Deducted $${created.amount.toFixed(2)} from source vault.`);
+        showToast(`HQ Transfer ${created.transfer_id} dispatched into Transit. Deducted $${(Number(created.amount) || 0).toFixed(2)} from source vault.`);
       } else {
-        showToast(`⚡ HQ Action processed: Voucher ${created.transfer_id} settled ($${created.amount.toFixed(2)}).`);
+        showToast(`⚡ HQ Action processed: Voucher ${created.transfer_id} settled ($${(Number(created.amount) || 0).toFixed(2)}).`);
       }
     } catch (err: any) {
       showToast(err.message || 'Failed to create HQ voucher.', 'error');
@@ -740,7 +741,7 @@ export const OwnerHqCommandCenter: React.FC<OwnerHqCommandCenterProps> = ({
 
                 <div className="text-right sm:text-right">
                   <div className="text-base font-bold font-mono text-amber-400 tabular-nums">
-                    ${t.amount.toFixed(2)}
+                    ${(Number(t.amount) || 0).toFixed(2)}
                   </div>
                   <div className="text-[10px] text-slate-500 uppercase">{t.status}</div>
                 </div>
@@ -789,7 +790,7 @@ export const OwnerHqCommandCenter: React.FC<OwnerHqCommandCenterProps> = ({
 
                   <div className="flex items-center space-x-3">
                     <div className="text-right">
-                      <div className="text-sm font-bold font-mono text-emerald-400">${t.amount.toFixed(2)}</div>
+                      <div className="text-sm font-bold font-mono text-emerald-400">${(Number(t.amount) || 0).toFixed(2)}</div>
                     </div>
                     <button
                       onClick={() => {
@@ -846,7 +847,7 @@ export const OwnerHqCommandCenter: React.FC<OwnerHqCommandCenterProps> = ({
 
                   <div className="flex items-center space-x-3">
                     <div className="text-right">
-                      <div className="text-sm font-bold font-mono text-white">${t.amount.toFixed(2)}</div>
+                      <div className="text-sm font-bold font-mono text-white">${(Number(t.amount) || 0).toFixed(2)}</div>
                     </div>
                     <button
                       onClick={() => {
@@ -868,31 +869,17 @@ export const OwnerHqCommandCenter: React.FC<OwnerHqCommandCenterProps> = ({
       </div>
 
       {/* HQ Voucher Creation Modal */}
-      {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-indigo-500/40 rounded-3xl w-full max-w-lg p-4 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto overflow-x-hidden">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center border border-amber-500/40">
-                  <Building2 className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white">
-                    HQ Action: {modalType.replace(/_/g, ' ')}
-                  </h3>
-                  <p className="text-[11px] text-slate-400">
-                    Authorized executive cash movement from HQ Command Center
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsCreateModalOpen(false)}
-                className="p-1.5 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
+      <AppModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        title={`HQ Action: ${modalType.replace(/_/g, ' ')}`}
+        subtitle="Authorized executive cash movement from HQ Command Center"
+        headerIcon={<Building2 className="w-5 h-5 text-amber-400" />}
+        maxWidthClass="max-w-lg"
+        modalId="owner_hq_create_voucher_modal"
+        panelClassName="border-indigo-500/40"
+        bodyClassName="p-4 sm:p-6"
+      >
             <form onSubmit={handleCreateHqVoucher} className="space-y-4">
               {/* Amount input */}
               <div>
@@ -1055,7 +1042,7 @@ export const OwnerHqCommandCenter: React.FC<OwnerHqCommandCenterProps> = ({
                       <span>Commercial Banking Details ({modalType === 'BANK_DEPOSIT' ? 'Deposit Into' : 'Withdrawal From'})</span>
                     </div>
                     <span className="text-[10px] font-mono text-cyan-400">
-                      Total Bank Bal: ${summary.totalBankBalances.toFixed(2)}
+                      Total Bank Bal: ${(Number(summary?.totalBankBalances) || 0).toFixed(2)}
                     </span>
                   </div>
                   <div>
@@ -1126,9 +1113,7 @@ export const OwnerHqCommandCenter: React.FC<OwnerHqCommandCenterProps> = ({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </AppModal>
 
       {/* 🏦 Commercial Banks & Electronic Settlement Accounts Modal (Shared with Branch Safe) */}
       <CommercialBanksModal
@@ -1154,27 +1139,39 @@ export const OwnerHqCommandCenter: React.FC<OwnerHqCommandCenterProps> = ({
       />
 
       {/* Owner PIN Verification Modal */}
-      {selectedTransfer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-sm p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-              <div className="flex items-center space-x-2">
-                <KeyRound className="w-5 h-5 text-amber-400" />
-                <h3 className="text-sm font-bold text-white">
-                  {actionType === 'approve' ? 'Authorize Supplier Payment' : 'Confirm HQ Vault Deposit'}
-                </h3>
-              </div>
-              <button
-                onClick={() => setSelectedTransfer(null)}
-                className="p-1.5 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
+      <AppModal
+        isOpen={Boolean(selectedTransfer)}
+        onClose={() => setSelectedTransfer(null)}
+        title={actionType === 'approve' ? 'Authorize Supplier Payment' : 'Confirm HQ Vault Deposit'}
+        headerIcon={<KeyRound className="w-5 h-5 text-amber-400" />}
+        maxWidthClass="max-w-sm"
+        modalId="owner_hq_pin_verify_modal"
+        bodyClassName="p-5 space-y-4"
+        footer={
+          <div className="flex items-center justify-end space-x-2 w-full">
+            <button
+              type="button"
+              onClick={() => setSelectedTransfer(null)}
+              className="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleExecutePinAction}
+              disabled={!enteredPin}
+              className="min-h-[44px] px-5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-xs font-bold shadow-lg transition-all"
+            >
+              Sign & Commit
+            </button>
+          </div>
+        }
+      >
+        {selectedTransfer && (
+          <>
             <div className="text-xs text-slate-300 space-y-1">
               <div>Voucher ID: <span className="font-mono font-bold text-white">{selectedTransfer.transfer_id}</span></div>
-              <div>Amount: <span className="font-mono font-bold text-emerald-400">${selectedTransfer.amount.toFixed(2)}</span></div>
+              <div>Amount: <span className="font-mono font-bold text-emerald-400">${(Number(selectedTransfer.amount) || 0).toFixed(2)}</span></div>
               {selectedTransfer.bag_seal_number && (
                 <div>Seal Number: <span className="font-mono text-amber-400">{selectedTransfer.bag_seal_number}</span></div>
               )}
@@ -1194,27 +1191,9 @@ export const OwnerHqCommandCenter: React.FC<OwnerHqCommandCenterProps> = ({
                 className="w-full min-h-[48px] text-center tracking-widest text-lg font-mono font-bold bg-slate-950 border border-slate-800 rounded-2xl text-white placeholder-slate-600 focus:outline-none focus:border-amber-500"
               />
             </div>
-
-            <div className="flex items-center justify-end space-x-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setSelectedTransfer(null)}
-                className="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleExecutePinAction}
-                disabled={!enteredPin}
-                className="min-h-[44px] px-5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-xs font-bold shadow-lg transition-all"
-              >
-                Sign & Commit
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AppModal>
     </div>
   );
 };

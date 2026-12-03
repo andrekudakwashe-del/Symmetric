@@ -8,10 +8,10 @@ import {
   Receipt,
   AlertCircle,
   CheckCircle,
-  X,
   Coins,
   ShieldCheck,
 } from 'lucide-react';
+import { AppModal } from '../ui/AppModal';
 
 interface WalletTransferModalProps {
   isOpen: boolean;
@@ -100,30 +100,21 @@ export const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl text-white">
-        {/* Header */}
-        <div className="p-4 border-b border-slate-800 bg-slate-950 flex items-center justify-between">
-          <div className="flex items-center space-x-2.5">
-            <div className="w-9 h-9 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center">
-              <ArrowLeftRight className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-black">Electronic Withdrawal &amp; Wallet Transfer</h3>
-              <p className="text-[11px] text-slate-400">Withdraw EcoCash/ZiG/Bank to Cash with auto bank charge split</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-white transition"
-          >
-            <X className="w-4 h-4" />
-          </button>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      modalId="wallet_transfer_modal"
+      title="Electronic Withdrawal & Wallet Transfer"
+      subtitle="Withdraw EcoCash/ZiG/Bank to Cash with auto bank charge split"
+      headerIcon={
+        <div className="w-9 h-9 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center">
+          <ArrowLeftRight className="w-5 h-5" />
         </div>
-
-        {/* Body */}
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+      }
+      maxWidthClass="max-w-lg"
+    >
+      {/* Body */}
+      <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4">
           {error && (
             <div className="p-3 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-2xl text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -149,7 +140,7 @@ export const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
               >
                 {wallets.map((w) => (
                   <option key={w.id} value={w.id}>
-                    {w.name} (${w.balance.toFixed(2)})
+                    {w.name} (${(Number(w.balance) || 0).toFixed(2)})
                   </option>
                 ))}
               </select>
@@ -164,7 +155,7 @@ export const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
               >
                 {wallets.map((w) => (
                   <option key={w.id} value={w.id}>
-                    {w.name} (${w.balance.toFixed(2)})
+                    {w.name} (${(Number(w.balance) || 0).toFixed(2)})
                   </option>
                 ))}
               </select>
@@ -252,8 +243,7 @@ export const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
               Execute Transfer
             </button>
           </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </AppModal>
   );
 };

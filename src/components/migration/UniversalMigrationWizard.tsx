@@ -31,6 +31,7 @@ import {
   Download,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { AppModal } from '../ui/AppModal';
 import { Salesperson, PackagingVariant } from '../../types';
 import { getSalespeople } from '../../db/roomDatabase';
 import {
@@ -1740,153 +1741,142 @@ export const UniversalMigrationWizard: React.FC<UniversalMigrationWizardProps> =
       )}
 
       {/* Modal: Paste from Clipboard */}
-      {showPasteModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <span>Paste Table from Clipboard</span>
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowPasteModal(false)}
-                className="text-slate-400 hover:text-white"
-              >
-                ✕
-              </button>
-            </div>
-
-            <p className="text-xs text-slate-400">
-              Copy rows from Excel or Google Sheets and paste them directly below:
-            </p>
-
-            <textarea
-              rows={8}
-              value={pastedText}
-              onChange={(e) => setPastedText(e.target.value)}
-              placeholder="Paste tab-separated or comma-separated rows here..."
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs text-white font-mono placeholder:text-slate-600 focus:outline-none focus:border-purple-500"
-            />
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowPasteModal(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-400 text-xs font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handlePasteSubmit}
-                className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold shadow-md cursor-pointer"
-              >
-                Parse Pasted Rows
-              </button>
-            </div>
+      <AppModal
+        isOpen={showPasteModal}
+        onClose={() => setShowPasteModal(false)}
+        title="Paste Table from Clipboard"
+        maxWidthClass="max-w-xl"
+        modalId="migration_wizard_paste_modal"
+        footer={
+          <div className="flex justify-end gap-2 w-full">
+            <button
+              type="button"
+              onClick={() => setShowPasteModal(false)}
+              className="px-4 py-2 rounded-xl bg-slate-800 text-slate-400 text-xs font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handlePasteSubmit}
+              className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold shadow-md cursor-pointer"
+            >
+              Parse Pasted Rows
+            </button>
           </div>
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-slate-400">
+            Copy rows from Excel or Google Sheets and paste them directly below:
+          </p>
+
+          <textarea
+            rows={8}
+            value={pastedText}
+            onChange={(e) => setPastedText(e.target.value)}
+            placeholder="Paste tab-separated or comma-separated rows here..."
+            className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs text-white font-mono placeholder:text-slate-600 focus:outline-none focus:border-purple-500"
+          />
         </div>
-      )}
+      </AppModal>
 
       {/* Modal: Delegate Batches to Staff */}
-      {showBatchAssignModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <Users className="w-5 h-5 text-indigo-400" />
-                <h3 className="text-base font-bold text-white">Delegate Batches to Staff</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowBatchAssignModal(false)}
-                className="text-slate-400 hover:text-white"
-              >
-                ✕
-              </button>
-            </div>
+      <AppModal
+        isOpen={showBatchAssignModal}
+        onClose={() => setShowBatchAssignModal(false)}
+        title="Delegate Batches to Staff"
+        headerIcon={<Users className="w-5 h-5 text-indigo-400" />}
+        maxWidthClass="max-w-md"
+        modalId="migration_wizard_batch_assign"
+        footer={
+          <div className="flex justify-end gap-2 w-full">
+            <button
+              type="button"
+              onClick={() => setShowBatchAssignModal(false)}
+              className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-slate-400">
+            Assign staff members to verify individual partitions of this migration batch:
+          </p>
 
-            <p className="text-xs text-slate-400">
-              Assign staff members to verify individual partitions of this migration batch:
-            </p>
-
-            <div className="space-y-3 max-h-64 overflow-y-auto pr-1">
-              {batches.map((b) => (
-                <div key={b.id} className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-bold text-white">
-                    <span>{b.title}</span>
-                    <span className="text-slate-400 font-mono">{b.totalRows} items</span>
-                  </div>
-
-                  <select
-                    value={b.assignedStaffId || ''}
-                    onChange={(e) => {
-                      const staffId = e.target.value;
-                      const staff = staffList.find((s) => s.id === staffId);
-                      setBatches((prev) =>
-                        prev.map((x) =>
-                          x.id === b.id
-                            ? {
-                                ...x,
-                                assignedStaffId: staffId || undefined,
-                                assignedStaffName: staff?.name || undefined,
-                              }
-                            : x
-                        )
-                      );
-                    }}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                  >
-                    <option value="">-- Unassigned (Manager Only) --</option>
-                    {staffList.map((s, sIdx) => (
-                      <option key={`${s.id}-${sIdx}`} value={s.id}>
-                        {s.name} ({s.role})
-                      </option>
-                    ))}
-                  </select>
+          <div className="space-y-3 max-h-64 overflow-y-auto pr-1">
+            {batches.map((b) => (
+              <div key={b.id} className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                <div className="flex items-center justify-between text-xs font-bold text-white">
+                  <span>{b.title}</span>
+                  <span className="text-slate-400 font-mono">{b.totalRows} items</span>
                 </div>
-              ))}
-            </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
-              <button
-                type="button"
-                onClick={() => setShowBatchAssignModal(false)}
-                className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer"
-              >
-                Done
-              </button>
-            </div>
+                <select
+                  value={b.assignedStaffId || ''}
+                  onChange={(e) => {
+                    const staffId = e.target.value;
+                    const staff = staffList.find((s) => s.id === staffId);
+                    setBatches((prev) =>
+                      prev.map((x) =>
+                        x.id === b.id
+                          ? {
+                              ...x,
+                              assignedStaffId: staffId || undefined,
+                              assignedStaffName: staff?.name || undefined,
+                            }
+                          : x
+                      )
+                    );
+                  }}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                >
+                  <option value="">-- Unassigned (Manager Only) --</option>
+                  {staffList.map((s, sIdx) => (
+                    <option key={`${s.id}-${sIdx}`} value={s.id}>
+                      {s.name} ({s.role})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
           </div>
         </div>
-      )}
+      </AppModal>
 
       {/* Modal: Staged Product Prepacks & Packaging Variants Editor */}
-      {editingVariantRow && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-purple-600/20 text-purple-400 flex items-center justify-center">
-                  <Package className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-white">Prepacks &amp; Packaging Variants</h3>
-                  <p className="text-xs text-slate-400">
-                    {editingVariantRow.name || 'Product'} (Single Sell: ${Number(editingVariantRow.sellingPrice || 0).toFixed(2)}, Cost: ${Number(editingVariantRow.costPrice || 0).toFixed(2)})
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingVariantRow(null)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-4 overflow-y-auto pr-1 flex-1">
+      <AppModal
+        isOpen={!!editingVariantRow}
+        onClose={() => setEditingVariantRow(null)}
+        title="Prepacks & Packaging Variants"
+        subtitle={
+          editingVariantRow
+            ? `${editingVariantRow.name || 'Product'} (Single Sell: $${Number(editingVariantRow.sellingPrice || 0).toFixed(2)}, Cost: $${Number(editingVariantRow.costPrice || 0).toFixed(2)})`
+            : undefined
+        }
+        headerIcon={
+          <div className="w-9 h-9 rounded-xl bg-purple-600/20 text-purple-400 flex items-center justify-center">
+            <Package className="w-5 h-5" />
+          </div>
+        }
+        maxWidthClass="max-w-2xl"
+        modalId="migration_wizard_variants_editor"
+        footer={
+          <div className="flex justify-end gap-2 w-full">
+            <button
+              type="button"
+              onClick={() => setEditingVariantRow(null)}
+              className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer transition shadow-md"
+            >
+              Done
+            </button>
+          </div>
+        }
+      >
+        {editingVariantRow && (
+            <div className="space-y-4">
               {/* Existing Variants List */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -2035,19 +2025,8 @@ export const UniversalMigrationWizard: React.FC<UniversalMigrationWizardProps> =
                 </div>
               </div>
             </div>
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
-              <button
-                type="button"
-                onClick={() => setEditingVariantRow(null)}
-                className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer transition shadow-md"
-              >
-                Done
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+        )}
+      </AppModal>
     </div>
   );
 };

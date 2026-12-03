@@ -5,6 +5,7 @@ import {
   VirtualDevice,
 } from '../../services/meshSyncService';
 import { P2PMeshPeer } from '../../types';
+import { AppModal } from '../ui/AppModal';
 import {
   getBranches,
   getCurrentBranchId,
@@ -1575,13 +1576,18 @@ export const P2PMeshSyncHub: React.FC<P2PMeshSyncHubProps> = ({ onBack }) => {
       />
 
       {/* Zero-Internet SHAREit / Xender Host & Client Mesh Pairing Modal */}
-      {showQrPairingModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
-          <div className="max-w-3xl w-full max-h-[92vh] overflow-y-auto">
-            <QrPairing onClose={() => setShowQrPairingModal(false)} />
-          </div>
-        </div>
-      )}
+      <AppModal
+        isOpen={showQrPairingModal}
+        onClose={() => setShowQrPairingModal(false)}
+        title="Host / Client Mesh Pairing"
+        subtitle="Zero-Internet Hotspot QR Pairing"
+        headerIcon={<QrCode className="w-5 h-5 text-indigo-400" />}
+        maxWidthClass="max-w-3xl"
+        modalId="p2p_qr_pairing_modal"
+        bodyClassName="p-2 sm:p-4"
+      >
+        <QrPairing onClose={() => setShowQrPairingModal(false)} />
+      </AppModal>
 
       {/* Local WebSocket Hub Settings Modal */}
       <LocalHubSettingsModal

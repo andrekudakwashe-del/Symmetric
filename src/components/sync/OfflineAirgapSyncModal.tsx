@@ -1,26 +1,20 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  X,
   QrCode,
   Camera,
   CheckCircle2,
   Copy,
   Check,
-  Smartphone,
-  Wifi,
   WifiOff,
   Radio,
-  ArrowRight,
-  RefreshCw,
-  Layers,
   AlertCircle,
   Zap,
   Flashlight,
 } from 'lucide-react';
 import type { Html5Qrcode } from 'html5-qrcode';
 import { meshSyncService } from '../../services/meshSyncService';
-import { getSales } from '../../db/roomDatabase';
 import { OfflineQRCode } from '../common/OfflineQRCode';
+import { AppModal } from '../ui/AppModal';
 
 interface OfflineAirgapSyncModalProps {
   isOpen: boolean;
@@ -255,34 +249,37 @@ export const OfflineAirgapSyncModal: React.FC<OfflineAirgapSyncModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
-      <div className="bg-slate-900 border border-emerald-500/40 rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-5 text-white max-h-[92vh] overflow-y-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-          <div className="flex items-center space-x-3">
-            <div className="p-2.5 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
-              <WifiOff className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="text-lg font-black text-white flex items-center gap-2">
-                <span>Offline Local Mesh Sync</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono font-bold border border-emerald-500/30">
-                  Zero-Internet Ready
-                </span>
-              </h3>
-              <p className="text-xs text-slate-400 font-mono">
-                Sync sales between terminals without internet, cables, or cellular data
-              </p>
-            </div>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Offline Local Mesh Sync"
+      headerMeta="Zero-Internet Ready"
+      subtitle="Sync sales between terminals without internet, cables, or cellular data"
+      maxWidthClass="max-w-xl"
+      modalId="offline_airgap_sync_modal"
+      panelClassName="border-emerald-500/40 text-white"
+      bodyClassName="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-5"
+      headerIcon={
+        <div className="p-2 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
+          <WifiOff className="w-5 h-5" />
+        </div>
+      }
+      footer={
+        <div className="flex justify-between items-center gap-2">
+          <div className="text-xs text-slate-400 flex items-center space-x-1.5">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span>Store-and-Forward Engine Active</span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+            className="px-6 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            Done
           </button>
         </div>
+      }
+    >
 
         {/* Tab Navigation */}
         <div className="grid grid-cols-3 gap-2 bg-slate-950 p-1.5 rounded-2xl border border-slate-800">
@@ -606,21 +603,6 @@ export const OfflineAirgapSyncModal: React.FC<OfflineAirgapSyncModalProps> = ({
           </div>
         )}
 
-        {/* Footer */}
-        <div className="flex justify-between items-center pt-2 border-t border-slate-800">
-          <div className="text-xs text-slate-400 flex items-center space-x-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Store-and-Forward Engine Active</span>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-6 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition cursor-pointer"
-          >
-            Done
-          </button>
-        </div>
-      </div>
-    </div>
+    </AppModal>
   );
 };

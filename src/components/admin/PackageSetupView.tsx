@@ -42,6 +42,7 @@ import { getCompanies, saveCompany } from '../../db/roomDatabase';
 import { Company } from '../../data/saasData';
 import { getPackageBackendTierSummary } from '../../services/backendAdapter/adapterRegistry';
 import confetti from 'canvas-confetti';
+import { AppModal } from '../ui/AppModal';
 
 interface PackageSetupViewProps {
   onClose?: () => void;
@@ -1221,52 +1222,43 @@ export const PackageSetupView: React.FC<PackageSetupViewProps> = ({
       )}
 
       {/* MODAL: CUSTOMIZE PACKAGE FOR SPECIFIC CUSTOMER */}
-      {customizingTenant && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-2xl bg-slate-900 border border-amber-500/50 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-            {/* Modal Header */}
-            <div className="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold">
-                  <Sliders className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-sm text-white">
-                    Customize Package for: {customizingTenant.company_name}
-                  </h3>
-                  <p className="text-xs text-slate-400 font-mono">
-                    Tenant ID: {customizingTenant.company_id} • Owner: {customizingTenant.owner_email}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const form = document.getElementById('custom-tenant-pkg-form') as HTMLFormElement;
-                    if (form) form.requestSubmit();
-                  }}
-                  className="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5 shadow-lg shadow-amber-500/20 active:scale-95 transition cursor-pointer"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>Save Customer Package</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCustomizingTenant(null)}
-                  className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Modal Body Form */}
+      <AppModal
+        isOpen={!!customizingTenant}
+        onClose={() => setCustomizingTenant(null)}
+        title={customizingTenant ? `Customize Package for: ${customizingTenant.company_name}` : 'Customize Package'}
+        subtitle={
+          customizingTenant
+            ? `Tenant ID: ${customizingTenant.company_id} • Owner: ${customizingTenant.owner_email}`
+            : undefined
+        }
+        headerIcon={
+          <div className="w-9 h-9 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold">
+            <Sliders className="w-5 h-5" />
+          </div>
+        }
+        headerActions={
+          <button
+            type="button"
+            onClick={() => {
+              const form = document.getElementById('custom-tenant-pkg-form') as HTMLFormElement;
+              if (form) form.requestSubmit();
+            }}
+            className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5 shadow-lg shadow-amber-500/20 active:scale-95 transition cursor-pointer"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>Save Customer Package</span>
+          </button>
+        }
+        maxWidthClass="max-w-2xl"
+        panelClassName="border-amber-500/50"
+        zIndexClass="z-[70]"
+        modalId="package_setup_customize_tenant"
+      >
+        {customizingTenant && (
             <form
               id="custom-tenant-pkg-form"
               onSubmit={handleSaveCustomTenantPackage}
-              className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1"
+              className="space-y-4"
             >
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
@@ -1420,9 +1412,8 @@ export const PackageSetupView: React.FC<PackageSetupViewProps> = ({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        )}
+      </AppModal>
     </div>
   );
 };

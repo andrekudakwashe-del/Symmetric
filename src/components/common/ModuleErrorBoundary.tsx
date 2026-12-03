@@ -1,9 +1,10 @@
 import React, { Component, ReactNode, ErrorInfo } from 'react';
-import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
+import { AlertTriangle, RefreshCw, Home, ArrowLeft } from 'lucide-react';
 
 interface ModuleErrorBoundaryProps {
   children: ReactNode;
   moduleName?: string;
+  onGoBack?: () => void;
   onReturnHome?: () => void;
   compact?: boolean;
 }
@@ -61,7 +62,7 @@ export class ModuleErrorBoundary extends Component<
                 {this.props.moduleName ? `${this.props.moduleName} hit an error` : 'This screen hit an error'}
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                Other POS modules and offline sales data remain safe. Try retrying this view.
+                Other POS modules and offline sales data remain safe. Try retrying this view or navigate back.
               </p>
             </div>
           </div>
@@ -71,6 +72,19 @@ export class ModuleErrorBoundary extends Component<
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {this.props.onGoBack && (
+              <button
+                type="button"
+                onClick={() => {
+                  this.setState({ hasError: false, error: null });
+                  this.props.onGoBack?.();
+                }}
+                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center gap-1.5 border border-slate-700 transition cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Go Back</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={this.handleRetry}
@@ -89,7 +103,7 @@ export class ModuleErrorBoundary extends Component<
                 className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
               >
                 <Home className="w-3.5 h-3.5" />
-                <span>Return Home</span>
+                <span>Primary Screen</span>
               </button>
             )}
           </div>

@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  X,
   Shield,
   Layers,
   Building,
@@ -14,10 +13,8 @@ import {
   Copy,
   Check,
   FileSpreadsheet,
-  Cpu,
   Wifi,
   WifiOff,
-  ExternalLink,
   Zap,
 } from 'lucide-react';
 import {
@@ -25,7 +22,6 @@ import {
   getCurrentCompanyId,
   getCurrentBranch,
   getBranches,
-  getCompanies,
   getProducts,
   getSales,
   getCustomers,
@@ -40,6 +36,7 @@ import {
 } from '../../db/indexedDBService';
 import { persistentSyncEngine, SyncQueueStats } from '../../services/persistentSyncEngine';
 import { fetchGlobalSystemConfig, GlobalSystemConfig } from '../../services/systemConfig';
+import { AppModal } from '../ui/AppModal';
 
 interface TenantDiagnosticsModalProps {
   isOpen: boolean;
@@ -244,65 +241,61 @@ export const TenantDiagnosticsModal: React.FC<TenantDiagnosticsModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/80 backdrop-blur-sm animate-fade-in"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="tenant-diagnostics-title"
-    >
-      <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden text-slate-100">
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-800 bg-slate-950/70 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-950/80 border border-indigo-700/70 flex items-center justify-center text-indigo-400">
-              <Layers className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <h2 id="tenant-diagnostics-title" className="text-base font-bold text-white tracking-wide">
-                  Tenant Health &amp; Schema Diagnostics
-                </h2>
-                <span className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-full border ${overallHealth.color}`}>
-                  {overallHealth.score}% {overallHealth.label}
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Multi-Tenant isolation monitor, schema integrity verification &amp; partition health
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center space-x-2">
-            <button
-              type="button"
-              onClick={copySnapshot}
-              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 flex items-center space-x-1.5 transition"
-              title="Copy diagnostics JSON snapshot"
-            >
-              {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copied ? 'Copied' : 'Copy Snapshot'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={loadDiagnostics}
-              disabled={isRefreshing}
-              className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition disabled:opacity-50"
-              title="Refresh diagnostics"
-            >
-              <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-indigo-400' : ''}`} />
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition"
-              title="Close modal"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Tenant Health & Schema Diagnostics"
+      headerMeta={`${overallHealth.score}% ${overallHealth.label}`}
+      subtitle="Multi-Tenant isolation monitor, schema integrity verification & partition health"
+      maxWidthClass="max-w-4xl"
+      modalId="tenant_diagnostics_modal"
+      panelClassName="border-slate-700/80 text-slate-100"
+      bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
+      headerIcon={
+        <div className="w-10 h-10 rounded-xl bg-indigo-950/80 border border-indigo-700/70 flex items-center justify-center text-indigo-400">
+          <Layers className="w-5 h-5" />
         </div>
-
+      }
+      headerActions={
+        <div className="flex items-center space-x-1.5">
+          <button
+            type="button"
+            onClick={copySnapshot}
+            className="px-2.5 sm:px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 flex items-center space-x-1.5 transition"
+            title="Copy diagnostics JSON snapshot"
+          >
+            {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy Snapshot'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={loadDiagnostics}
+            disabled={isRefreshing}
+            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition disabled:opacity-50"
+            title="Refresh diagnostics"
+          >
+            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-indigo-400' : ''}`} />
+          </button>
+        </div>
+      }
+      footer={
+        <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
+          <div className="flex items-center space-x-2 min-w-0">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+            <span className="truncate">Active Tenant Session: {company.company_name}</span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium transition shrink-0"
+          >
+            Close
+          </button>
+        </div>
+      }
+    >
         {/* Navigation Tabs */}
-        <div className="px-6 bg-slate-950/40 border-b border-slate-800 flex space-x-4 text-xs font-medium">
+        <div className="px-4 sm:px-6 bg-slate-950/40 border-b border-slate-800 flex space-x-4 text-xs font-medium overflow-x-auto shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('overview')}
@@ -689,21 +682,6 @@ export const TenantDiagnosticsModal: React.FC<TenantDiagnosticsModalProps> = ({
           )}
         </div>
 
-        {/* Footer */}
-        <div className="px-6 py-3 border-t border-slate-800 bg-slate-950/80 flex items-center justify-between text-xs text-slate-400">
-          <div className="flex items-center space-x-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Active Tenant Session: {company.company_name}</span>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium transition"
-          >
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
+    </AppModal>
   );
 };

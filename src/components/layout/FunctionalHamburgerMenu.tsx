@@ -47,6 +47,7 @@ import {
   queuePWAUpdateAfterCheckout,
   forceRefreshAppCache,
 } from '../../services/pwaUpdateManager';
+import { useModalBackHandler } from '../../hooks/useModalBackHandler';
 
 interface FunctionalHamburgerMenuProps {
   isOpen: boolean;
@@ -142,6 +143,8 @@ export const FunctionalHamburgerMenu: React.FC<FunctionalHamburgerMenuProps> = (
       prefetchAppModules();
     }
   }, [isOpen]);
+
+  useModalBackHandler(isOpen, onClose, 'functional-hamburger-menu');
 
   const handleCheckForUpdate = async () => {
     if (checkingUpdate || forcingRefresh) return;

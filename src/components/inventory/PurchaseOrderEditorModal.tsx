@@ -46,6 +46,7 @@ import {
   PoPackType,
   resolveCatalogPoCosts,
 } from '../../utils/purchaseOrderMath';
+import { AppModal } from '../ui/AppModal';
 
 export interface PurchaseOrderEditorModalProps {
   isOpen: boolean;
@@ -713,27 +714,16 @@ export const PurchaseOrderEditorModal: React.FC<PurchaseOrderEditorModalProps> =
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
-        {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
-          <div className="min-w-0">
-            <h2 className="text-lg font-bold text-slate-900 truncate">
-              {editingPo ? `Edit Purchase Order ${editingPo.poNumber}` : 'New Commercial Purchase Order'}
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Select products in Cards or Table view, toggle Cases or Singles, and edit flavour descriptions without altering Inventory Master.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition cursor-pointer shrink-0"
-            aria-label="Close"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      modalId="purchase_order_editor_modal"
+      theme="light"
+      maxWidthClass="max-w-6xl"
+      title={editingPo ? `Edit Purchase Order ${editingPo.poNumber}` : 'New Commercial Purchase Order'}
+      subtitle="Select products in Cards or Table view, toggle Cases or Singles, and edit flavour descriptions without altering Inventory Master."
+      bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
+    >
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
@@ -1771,7 +1761,6 @@ export const PurchaseOrderEditorModal: React.FC<PurchaseOrderEditorModalProps> =
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </AppModal>
   );
 };

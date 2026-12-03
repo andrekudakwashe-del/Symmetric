@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import { CustomerAutocompleteInput } from '../common/CustomerAutocompleteInput';
 import { CustomerRegistrationModal } from '../customers/CustomerRegistrationModal';
+import { AppModal } from '../ui/AppModal';
 
 interface CustomerCreditReportProps {
   currentUser?: Salesperson | null;
@@ -924,189 +925,186 @@ export const CustomerCreditReport: React.FC<CustomerCreditReportProps> = ({
       </div>
 
       {/* 4. Record Repayment Modal */}
-      {paymentModalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-[#FF8A00]/40 rounded-3xl p-5 sm:p-6 w-full max-w-md shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#FF8A00]/30 border border-[#FF8A00]/40 flex items-center justify-center text-[#FF8A00]">
-                  <CreditCard className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-white text-base">Record Debt Repayment</h3>
-                  <p className="text-xs text-slate-400">Records an OUT repayment in Form 3 Credit Sales</p>
-                </div>
+      <AppModal
+        isOpen={!!paymentModalItem}
+        onClose={() => {
+          if (!isSubmittingPayment) setPaymentModalItem(null);
+        }}
+        title="Record Debt Repayment"
+        subtitle="Records an OUT repayment in Form 3 Credit Sales"
+        headerIcon={
+          <div className="w-9 h-9 rounded-xl bg-[#FF8A00]/30 border border-[#FF8A00]/40 flex items-center justify-center text-[#FF8A00]">
+            <CreditCard className="w-5 h-5" />
+          </div>
+        }
+        maxWidthClass="max-w-md"
+        panelClassName="border-[#FF8A00]/40"
+        closeOnBackdrop={!isSubmittingPayment}
+        modalId="customer_credit_repayment_modal"
+      >
+        {paymentModalItem && (
+          <form onSubmit={handleConfirmPayment} className="space-y-4">
+            <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5">
+              <div className="text-xs text-slate-400 font-medium">Customer:</div>
+              <div className="text-sm font-bold text-white flex items-center justify-between gap-2">
+                <span className="truncate">{paymentModalItem.customerName}</span>
+                <span
+                  title={paymentModalItem.customerId}
+                  className="font-mono-num text-xs bg-amber-950 text-amber-300 px-2 py-0.5 rounded font-bold shrink-0"
+                >
+                  {formatDisplayId(paymentModalItem.customerId, 'customer')}
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setPaymentModalItem(null)}
-                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleConfirmPayment} className="space-y-4">
-              <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5">
-                <div className="text-xs text-slate-400 font-medium">Customer:</div>
-                <div className="text-sm font-bold text-white flex items-center justify-between gap-2">
-                  <span className="truncate">{paymentModalItem.customerName}</span>
-                  <span
-                    title={paymentModalItem.customerId}
-                    className="font-mono-num text-xs bg-amber-950 text-amber-300 px-2 py-0.5 rounded font-bold shrink-0"
-                  >
-                    {formatDisplayId(paymentModalItem.customerId, 'customer')}
-                  </span>
-                </div>
-                <div className="text-xs text-slate-400 pt-1 flex items-center justify-between">
-                  <span>Outstanding Debt Owed:</span>
-                  <strong className="text-rose-300 font-mono-num text-sm">
-                    ${paymentModalItem.netDebtOwed.toFixed(2)}
-                  </strong>
-                </div>
-                {paymentModalItem.daysOwing > 0 && (
-                  <div className="text-[11px] text-amber-400 flex items-center space-x-1 pt-0.5">
-                    <Clock className="w-3 h-3" />
-                    <span>Credit collected {paymentModalItem.daysOwing} days ago (on {paymentModalItem.firstCreditDate})</span>
-                  </div>
-                )}
+              <div className="text-xs text-slate-400 pt-1 flex items-center justify-between">
+                <span>Outstanding Debt Owed:</span>
+                <strong className="text-rose-300 font-mono-num text-sm">
+                  ${paymentModalItem.netDebtOwed.toFixed(2)}
+                </strong>
               </div>
-
-              {/* Amount input */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-300">
-                  Repayment Amount ($ USD) <span className="text-rose-400">*</span>
-                </label>
-                <div className="relative flex items-center">
-                  <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none select-none text-slate-400 font-bold text-base">
-                    $
-                  </span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    max={paymentModalItem.netDebtOwed * 2}
-                    value={paymentAmount}
-                    onChange={(e) => setPaymentAmount(e.target.value)}
-                    required
-                    className="w-full pl-8 pr-4 py-2.5 rounded-2xl bg-slate-950 border border-slate-700 focus:border-[#FF8A00] text-base font-mono-num font-bold text-white placeholder-slate-600 outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Cashier / Till Drawer & Repayment Date */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-slate-300">
-                    Cashier / Till Drawer <span className="text-rose-400">*</span>
-                  </label>
-                  <select
-                    value={paymentStaffId}
-                    onChange={(e) => setPaymentStaffId(e.target.value)}
-                    required
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-[#FF8A00] outline-none"
-                  >
-                    {salespeople.length === 0 ? (
-                      <option value={currentUser?.id || '001'}>
-                        {currentUser?.name || 'Cashier'} (#{currentUser?.id || '001'})
-                      </option>
-                    ) : (
-                      salespeople.map((sp) => (
-                        <option key={sp.id} value={sp.id}>
-                          {sp.name} (#{sp.id}) — {sp.role}
-                        </option>
-                      ))
-                    )}
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-slate-300">
-                    Repayment Date <span className="text-rose-400">*</span>
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={paymentDate}
-                    onChange={(e) => setPaymentDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-[#FF8A00] outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Notes */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-300">
-                  Notes / Receipt Reference (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={paymentNotes}
-                  onChange={(e) => setPaymentNotes(e.target.value)}
-                  placeholder="e.g. Received $50 cash debt settlement"
-                  className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 outline-none"
-                />
-              </div>
-
-              {paymentFormError && (
-                <div className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200 flex items-center space-x-2">
-                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-                  <span>{paymentFormError}</span>
+              {paymentModalItem.daysOwing > 0 && (
+                <div className="text-[11px] text-amber-400 flex items-center space-x-1 pt-0.5">
+                  <Clock className="w-3 h-3" />
+                  <span>Credit collected {paymentModalItem.daysOwing} days ago (on {paymentModalItem.firstCreditDate})</span>
                 </div>
               )}
-
-              <div className="flex items-center space-x-3 pt-2">
-                <button
-                  type="button"
-                  disabled={isSubmittingPayment}
-                  onClick={() => setPaymentModalItem(null)}
-                  className="w-1/2 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-300 font-bold text-xs"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingPayment}
-                  className="w-1/2 py-2.5 rounded-xl bg-gradient-to-r from-[#FF8A00] to-amber-600 hover:brightness-110 disabled:opacity-60 disabled:cursor-not-allowed text-slate-950 font-black text-xs shadow-lg flex items-center justify-center space-x-1.5"
-                >
-                  <Check className="w-4 h-4" />
-                  <span>{isSubmittingPayment ? 'Saving...' : 'Confirm Repayment'}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* 5. Detailed Customer Debt History Modal */}
-      {selectedItemForHistory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 w-full max-w-2xl max-h-[85vh] overflow-y-auto shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-bold text-white text-base">
-                    Credit Ledger: {selectedItemForHistory.customerName}
-                  </h3>
-                  <span
-                    title={selectedItemForHistory.customerId}
-                    className="font-mono-num text-xs bg-amber-950 text-amber-300 px-2 py-0.5 rounded font-bold shrink-0"
-                  >
-                    {formatDisplayId(selectedItemForHistory.customerId, 'customer')}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Complete historical record of goods taken on credit (IN) and repayments (OUT) in Form 3
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedItemForHistory(null)}
-                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400"
-              >
-                <X className="w-4 h-4" />
-              </button>
             </div>
 
+            {/* Amount input */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-300">
+                Repayment Amount ($ USD) <span className="text-rose-400">*</span>
+              </label>
+              <div className="relative flex items-center">
+                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none select-none text-slate-400 font-bold text-base">
+                  $
+                </span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  max={paymentModalItem.netDebtOwed * 2}
+                  value={paymentAmount}
+                  onChange={(e) => setPaymentAmount(e.target.value)}
+                  required
+                  className="w-full pl-8 pr-4 py-2.5 rounded-2xl bg-slate-950 border border-slate-700 focus:border-[#FF8A00] text-base font-mono-num font-bold text-white placeholder-slate-600 outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Cashier / Till Drawer & Repayment Date */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="block text-[11px] font-bold text-slate-300">
+                  Cashier / Till Drawer <span className="text-rose-400">*</span>
+                </label>
+                <select
+                  value={paymentStaffId}
+                  onChange={(e) => setPaymentStaffId(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-[#FF8A00] outline-none"
+                >
+                  {salespeople.length === 0 ? (
+                    <option value={currentUser?.id || '001'}>
+                      {currentUser?.name || 'Cashier'} (#{currentUser?.id || '001'})
+                    </option>
+                  ) : (
+                    salespeople.map((sp) => (
+                      <option key={sp.id} value={sp.id}>
+                        {sp.name} (#{sp.id}) — {sp.role}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="block text-[11px] font-bold text-slate-300">
+                  Repayment Date <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={paymentDate}
+                  onChange={(e) => setPaymentDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-[#FF8A00] outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Notes */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-300">
+                Notes / Receipt Reference (Optional)
+              </label>
+              <input
+                type="text"
+                value={paymentNotes}
+                onChange={(e) => setPaymentNotes(e.target.value)}
+                placeholder="e.g. Received $50 cash debt settlement"
+                className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 outline-none"
+              />
+            </div>
+
+            {paymentFormError && (
+              <div className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200 flex items-center space-x-2">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>{paymentFormError}</span>
+              </div>
+            )}
+
+            <div className="flex items-center space-x-3 pt-2">
+              <button
+                type="button"
+                disabled={isSubmittingPayment}
+                onClick={() => setPaymentModalItem(null)}
+                className="w-1/2 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-300 font-bold text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmittingPayment}
+                className="w-1/2 py-2.5 rounded-xl bg-gradient-to-r from-[#FF8A00] to-amber-600 hover:brightness-110 disabled:opacity-60 disabled:cursor-not-allowed text-slate-950 font-black text-xs shadow-lg flex items-center justify-center space-x-1.5"
+              >
+                <Check className="w-4 h-4" />
+                <span>{isSubmittingPayment ? 'Saving...' : 'Confirm Repayment'}</span>
+              </button>
+            </div>
+          </form>
+        )}
+      </AppModal>
+
+      {/* 5. Detailed Customer Debt History Modal */}
+      <AppModal
+        isOpen={!!selectedItemForHistory}
+        onClose={() => setSelectedItemForHistory(null)}
+        title={selectedItemForHistory ? `Credit Ledger: ${selectedItemForHistory.customerName}` : 'Credit Ledger'}
+        subtitle="Complete historical record of goods taken on credit (IN) and repayments (OUT) in Form 3"
+        headerMeta={
+          selectedItemForHistory ? (
+            <span
+              title={selectedItemForHistory.customerId}
+              className="font-mono-num text-xs bg-amber-950 text-amber-300 px-2 py-0.5 rounded font-bold shrink-0"
+            >
+              {formatDisplayId(selectedItemForHistory.customerId, 'customer')}
+            </span>
+          ) : undefined
+        }
+        maxWidthClass="max-w-2xl"
+        modalId="customer_credit_history_modal"
+        footer={
+          <div className="flex justify-end w-full">
+            <button
+              type="button"
+              onClick={() => setSelectedItemForHistory(null)}
+              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold"
+            >
+              Close Ledger
+            </button>
+          </div>
+        }
+      >
+        {selectedItemForHistory && (
+          <div className="space-y-4">
             {/* Summary card */}
             <div className="grid grid-cols-3 gap-3 p-3.5 rounded-2xl bg-slate-950 border border-slate-800 text-center">
               <div>
@@ -1165,7 +1163,7 @@ export const CustomerCreditReport: React.FC<CustomerCreditReportProps> = ({
                         tr.itemDescription?.toLowerCase().includes('repayment') ||
                         tr.itemDescription?.toLowerCase().includes('settlement') ||
                         (tr.status === 'Paid' && !tr.out && !tr.amount);
-                      
+
                       const goodsOutVal = isRepayment ? 0 : (Number(tr.out) || Number(tr.amount) || 0);
                       const cashInVal = isRepayment ? (Number(tr.in) || Number(tr.out) || Number(tr.amount) || 0) : (Number(tr.in) || 0);
 
@@ -1199,46 +1197,28 @@ export const CustomerCreditReport: React.FC<CustomerCreditReportProps> = ({
                 </table>
               </div>
             </div>
-
-            <div className="flex justify-end pt-2">
-              <button
-                type="button"
-                onClick={() => setSelectedItemForHistory(null)}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold"
-              >
-                Close Ledger
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </AppModal>
 
       {/* 6. MANUAL CREDIT / CASH CREDIT MODAL (Owner Approved Advances) */}
-      {showManualCreditModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-[#FF8A00]/40 rounded-3xl p-5 sm:p-6 max-w-lg w-full shadow-2xl text-white space-y-4 max-h-[92vh] overflow-y-auto">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-2xl bg-[#FF8A00]/20 text-[#FF8A00] border border-[#FF8A00]/30 flex items-center justify-center shrink-0">
-                  <CreditCard className="w-5 h-5 text-amber-400" />
-                </div>
-                <div>
-                  <h3 className="text-base font-black text-white">Manual Credit / Cash Credit Entry</h3>
-                  <p className="text-xs text-slate-400">
-                    Record cash credit or store goods advances approved by the owner
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowManualCreditModal(false)}
-                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
+      <AppModal
+        isOpen={showManualCreditModal}
+        onClose={() => {
+          if (!isSubmittingManual) setShowManualCreditModal(false);
+        }}
+        title="Manual Credit / Cash Credit Entry"
+        subtitle="Record cash credit or store goods advances approved by the owner"
+        headerIcon={
+          <div className="w-10 h-10 rounded-2xl bg-[#FF8A00]/20 text-[#FF8A00] border border-[#FF8A00]/30 flex items-center justify-center shrink-0">
+            <CreditCard className="w-5 h-5 text-amber-400" />
+          </div>
+        }
+        maxWidthClass="max-w-lg"
+        panelClassName="border-[#FF8A00]/40"
+        closeOnBackdrop={!isSubmittingManual}
+        modalId="customer_credit_manual_entry"
+      >
             <form onSubmit={handleConfirmManualCredit} className="space-y-4">
               {/* Searchable Customer Selection & Unified Registration */}
               <div className="space-y-2">
@@ -1535,9 +1515,7 @@ export const CustomerCreditReport: React.FC<CustomerCreditReportProps> = ({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </AppModal>
 
       {/* Unified Customer Registration Modal (identical to POS Register & Customer Module) */}
       <CustomerRegistrationModal

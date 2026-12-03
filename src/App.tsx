@@ -26,7 +26,9 @@ import { historyNavigationService } from './services/historyNavigationService';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 import { SyncProgressIndicator } from './components/common/SyncProgressIndicator';
 import { ModuleErrorBoundary } from './components/common/ModuleErrorBoundary';
-import { ShieldCheck, Clock, Wifi, Crown, AlertTriangle, Shield, X } from 'lucide-react';
+import { ShieldCheck, Clock, Wifi, Crown, AlertTriangle, Shield, X, ArrowLeft } from 'lucide-react';
+import { PageNavigationBar } from './components/layout/PageNavigationBar';
+import { getRouteMeta, resolveSafeFallbackTab } from './navigation/routeRegistry';
 import { initializeSystemConfigAndSync, fetchGlobalSystemConfig } from './services/systemConfig';
 import { persistentSyncEngine } from './services/persistentSyncEngine';
 import { meshSyncService } from './services/meshSyncService';
@@ -156,6 +158,7 @@ export default function App() {
   const [targetDirectGrvId, setTargetDirectGrvId] = useState<string | null>(null);
   const [targetPoIdForDirectGrv, setTargetPoIdForDirectGrv] = useState<string | null>(null);
   const [targetPoIdForNormalGrv, setTargetPoIdForNormalGrv] = useState<string | null>(null);
+  const [eodRedirectDate, setEodRedirectDate] = useState<string | null>(null);
 
   // Active in-progress POS register draft items count
   const [cartCount, setCartCount] = useState<number>(() => getActiveCartItemCount());
@@ -182,15 +185,31 @@ export default function App() {
     startBrowserStorageQuotaGuard();
   }, []);
 
-  // Listen to EOD completion to automatically clear any day-lock notifications and inform user
+  // Listen to EOD completion / business day updates to clear Day-Lock notifications and refresh active trading day
   useEffect(() => {
-    const onEodDone = () => {
+    const onEodDone = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ date?: string; nextBusinessDate?: string; zReportNumber?: string }>)?.detail;
+      setEodRedirectDate(null);
+      setDbVersion((v) => v + 1);
       setToastNotification(null);
       if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
-      showToastNotification('✓ End of Day Z-Report successfully completed. Modules unlocked!', 3500);
+      const nextDayMsg = detail?.nextBusinessDate
+        ? ` Active Trading Day rolled to ${detail.nextBusinessDate}.`
+        : '';
+      showToastNotification(
+        `✓ End of Day${detail?.zReportNumber ? ` (${detail.zReportNumber})` : ''} completed.${nextDayMsg}`,
+        4500
+      );
+    };
+    const onBusinessDayUpdated = () => {
+      setDbVersion((v) => v + 1);
     };
     window.addEventListener('saimetric_eod_completed', onEodDone);
-    return () => window.removeEventListener('saimetric_eod_completed', onEodDone);
+    window.addEventListener('saimetric_business_day_updated', onBusinessDayUpdated);
+    return () => {
+      window.removeEventListener('saimetric_eod_completed', onEodDone);
+      window.removeEventListener('saimetric_business_day_updated', onBusinessDayUpdated);
+    };
   }, []);
 
   // Listen to Local Hub IP roaming / security toast notifications (non-blocking)
@@ -259,15 +278,35 @@ export default function App() {
     if (newTab === 'pos' || newTab === 'items' || newTab === 'counter') {
       const eodCheck = checkPreviousBusinessDayStatus(userBranch);
       if (eodCheck.requiresEod && eodCheck.unclosedDate) {
-        showToastNotification(`Day-Lock Active: End-of-Day (Z-Report) has not been run for ${eodCheck.unclosedDate}. Please finalize reconciliation in Form 4 first.`, 4000);
-        historyNavigationService.pushTab('form4');
-        setActiveTab('form4');
+        showToastNotification(
+          `Day-Lock Active: End-of-Day (Z-Report) has not been run for ${eodCheck.unclosedDate}. Opening Form 4 for ${eodCheck.unclosedDate}.`,
+          4500
+        );
+        setEodRedirectDate(eodCheck.unclosedDate);
+        historyNavigationService.pushTab('reconciliation');
+        setActiveTab('reconciliation');
         return;
       }
     }
 
+    if (newTab !== 'reconciliation') {
+      setEodRedirectDate(null);
+    }
+
     historyNavigationService.pushTab(newTab);
     setActiveTab(newTab);
+  };
+
+  const handleReturnToPrimary = () => {
+    const activeUser = currentUser || getSessionUser();
+    const target = activeUser ? getLandingTabForUser(activeUser) : 'home';
+    handleNavigateTab(target);
+  };
+
+  const handleGoBack = () => {
+    const activeUser = currentUser || getSessionUser();
+    const fallback = resolveSafeFallbackTab(String(activeTab), activeUser);
+    historyNavigationService.goBack(fallback);
   };
 
   // Real-time Stocktake Lockdown Listener: Freeze POS and route all non-exempt staff to stocktake when lockdown broadcasts
@@ -300,11 +339,14 @@ export default function App() {
     handleNavigateTab('direct_grv');
   };
 
-  // Initialize Android / Mobile Back Key listener
+  // Initialize Android / Mobile Back Key & Escape listener
   useEffect(() => {
     historyNavigationService.init(
       activeTab,
       (targetTab) => {
+        if (targetTab !== 'reconciliation') {
+          setEodRedirectDate(null);
+        }
         setActiveTab(targetTab as ActiveTab);
       },
       (msg) => {
@@ -402,6 +444,18 @@ export default function App() {
       historyNavigationService.unregisterModalHandler('printer_modal');
     }
   }, [isPrinterModalOpen]);
+
+  useEffect(() => {
+    if (isFailoverPairModalOpen || isHubArchiveModalOpen) {
+      historyNavigationService.registerModalHandler('local_hub_settings_modal', () => {
+        setIsFailoverPairModalOpen(false);
+        setIsHubArchiveModalOpen(false);
+        return true;
+      });
+    } else {
+      historyNavigationService.unregisterModalHandler('local_hub_settings_modal');
+    }
+  }, [isFailoverPairModalOpen, isHubArchiveModalOpen]);
 
   // Inactivity timer effect (5 minutes)
   useEffect(() => {
@@ -577,11 +631,19 @@ export default function App() {
       isBranchInLockdown(userBranch) ||
       !isTabAllowedUnderLockdownOrStocktake(user, landingTab, userBranch)
     ) {
+      historyNavigationService.resetStack('stocktake');
       setActiveTab('stocktake');
-    } else if (eodCheck.requiresEod && (landingTab === 'pos' || landingTab === 'items' || landingTab === 'counter')) {
-      showToastNotification(`Day-Lock Active: Prior business day (${eodCheck.unclosedDate}) requires End-of-Day closure before new sales can open.`, 4000);
-      setActiveTab('form4');
+    } else if (eodCheck.requiresEod && eodCheck.unclosedDate && (landingTab === 'pos' || landingTab === 'items' || landingTab === 'counter')) {
+      showToastNotification(
+        `Day-Lock Active: Prior business day (${eodCheck.unclosedDate}) requires End-of-Day closure before new sales can open.`,
+        4500
+      );
+      setEodRedirectDate(eodCheck.unclosedDate);
+      historyNavigationService.resetStack('reconciliation');
+      setActiveTab('reconciliation');
     } else {
+      setEodRedirectDate(null);
+      historyNavigationService.resetStack(landingTab);
       setActiveTab(landingTab);
     }
 
@@ -601,12 +663,13 @@ export default function App() {
     setLoggedInUser(null);
     setWarningSeconds(null);
     setLockoutMessage(null);
+    historyNavigationService.resetStack('home');
     setActiveTab('home');
   };
 
   const handleCreateSaleForCustomer = (customer: Customer) => {
     setSalePreselectedCustomer(customer.name);
-    setActiveTab('items');
+    handleNavigateTab('items');
   };
 
   const handleNavigateWithContext = (tab: ActiveTab, contextCustomer?: string) => {
@@ -700,7 +763,7 @@ export default function App() {
       <AndroidStatusBar
         isOffline={isOfflineMode}
         onToggleOffline={() => setIsOfflineMode(!isOfflineMode)}
-        onOpenConnectivity={() => setActiveTab('p2p_mesh')}
+        onOpenConnectivity={() => handleNavigateTab('p2p_mesh')}
       />
 
       {/* 2. Top Application Header with User Status, Profile & Direct Logout Button */}
@@ -798,7 +861,7 @@ export default function App() {
             </div>
             <h2 className="text-xl font-black text-white">Module Access Restricted</h2>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Your assigned role (<strong className="text-amber-400 font-mono">{currentUser.role}</strong>) does not have access to the <strong className="text-white">{activeTab.replace('_', ' ')}</strong> module. The system ensures each staff member sees only what their role is meant for.
+              Your assigned role (<strong className="text-amber-400 font-mono">{currentUser.role}</strong>) does not have access to the <strong className="text-white">{String(activeTab).replace(/_/g, ' ')}</strong> module. The system ensures each staff member sees only what their role is meant for.
             </p>
             <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-left text-xs space-y-2">
               <p className="font-bold text-amber-300">Your Primary Role Modules:</p>
@@ -807,7 +870,7 @@ export default function App() {
                   <button
                     key={`${m.id}-${idx}`}
                     type="button"
-                    onClick={() => setActiveTab(m.id)}
+                    onClick={() => handleNavigateTab(m.id)}
                     className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-purple-900/60 text-slate-200 hover:text-white font-bold text-xs border border-slate-700 transition cursor-pointer"
                   >
                     #{idx + 1} {m.shortLabel}
@@ -815,19 +878,45 @@ export default function App() {
                 ))}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setActiveTab(getLandingTabForUser(currentUser))}
-              className="py-2.5 px-6 rounded-xl bg-gradient-to-r from-[#6A4DFF] to-[#FF8A00] text-white font-black text-xs shadow-lg transition active:scale-95 cursor-pointer"
-            >
-              Return to Your Primary Screen
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleGoBack}
+                className="py-2.5 px-5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs border border-slate-700 flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Go Back</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleReturnToPrimary}
+                className="py-2.5 px-6 rounded-xl bg-gradient-to-r from-[#6A4DFF] to-[#FF8A00] text-white font-black text-xs shadow-lg transition active:scale-95 cursor-pointer"
+              >
+                Return to Your Primary Screen
+              </button>
+            </div>
           </div>
         ) : (
+          <>
+            {(() => {
+              const currentRouteMeta = getRouteMeta(activeTab);
+              if (!currentRouteMeta.showBackBar) return null;
+              const prevTab = historyNavigationService.getPreviousTab();
+              const prevTitle = prevTab ? getRouteMeta(prevTab).title : null;
+              return (
+                <PageNavigationBar
+                  routeMeta={currentRouteMeta}
+                  previousTabTitle={prevTitle}
+                  onGoBack={handleGoBack}
+                  onGoHome={handleReturnToPrimary}
+                />
+              );
+            })()}
           <ModuleErrorBoundary
             key={activeTab}
             moduleName={activeTab}
-            onReturnHome={() => setActiveTab('home')}
+            onGoBack={handleGoBack}
+            onReturnHome={handleReturnToPrimary}
           >
             <Suspense fallback={<ViewLoadingFallback />}>
             {/* POS REGISTER WORKFLOW (Screens 1, 2, 3) */}
@@ -872,7 +961,7 @@ export default function App() {
               {isSuperAdmin && (
                 <div
                   id="card-reports-nocode-builder"
-                  onClick={() => setActiveTab('custom_reports')}
+                  onClick={() => handleNavigateTab('custom_reports')}
                   className="bg-gradient-to-br from-[#6A4DFF]/30 via-indigo-950/80 to-slate-900 border-2 border-[#6A4DFF]/60 hover:border-[#6A4DFF] rounded-3xl p-5 cursor-pointer transition active:scale-[0.99] space-y-2 group shadow-xl md:col-span-2 relative overflow-hidden"
                 >
                   <div className="flex items-center justify-between">
@@ -898,7 +987,7 @@ export default function App() {
               {/* Audit Log & Security Ledger Card */}
               <div
                 id="card-reports-audit-log"
-                onClick={() => setActiveTab('audit_log')}
+                onClick={() => handleNavigateTab('audit_log')}
                 className="bg-gradient-to-br from-purple-950/80 via-slate-900 to-slate-900 border border-purple-500/40 hover:border-purple-400 rounded-3xl p-5 cursor-pointer transition active:scale-[0.99] space-y-2 group shadow-lg md:col-span-2"
               >
                 <div className="flex items-center justify-between">
@@ -924,7 +1013,7 @@ export default function App() {
               {/* P2P WiFi Mesh Connections & Sync Ledger */}
               <div
                 id="card-reports-p2p-mesh"
-                onClick={() => setActiveTab('p2p_mesh')}
+                onClick={() => handleNavigateTab('p2p_mesh')}
                 className="bg-gradient-to-br from-indigo-950/80 via-slate-900 to-slate-900 border border-indigo-500/40 hover:border-indigo-400 rounded-3xl p-5 cursor-pointer transition active:scale-[0.99] space-y-2 group shadow-lg md:col-span-2"
               >
                 <div className="flex items-center justify-between">
@@ -950,7 +1039,7 @@ export default function App() {
               {/* Income Statement / True Profit & Loss Card */}
               <div
                 id="card-reports-income-statement"
-                onClick={() => setActiveTab('income_statement')}
+                onClick={() => handleNavigateTab('income_statement')}
                 className="bg-gradient-to-br from-emerald-950/80 via-slate-900 to-slate-900 border-2 border-emerald-500/60 hover:border-emerald-400 rounded-3xl p-5 cursor-pointer transition active:scale-[0.99] space-y-2 group shadow-xl md:col-span-2 relative overflow-hidden"
               >
                 <div className="flex items-center justify-between">
@@ -973,7 +1062,7 @@ export default function App() {
               </div>
 
               <div
-                onClick={() => setActiveTab('sales_report')}
+                onClick={() => handleNavigateTab('sales_report')}
                 className="bg-gradient-to-br from-indigo-950/80 via-slate-900 to-slate-900 border border-indigo-500/40 hover:border-indigo-400 rounded-3xl p-5 cursor-pointer transition active:scale-[0.99] space-y-2 group shadow-lg md:col-span-2"
               >
                 <div className="flex items-center justify-between">
@@ -991,7 +1080,7 @@ export default function App() {
               </div>
 
               <div
-                onClick={() => setActiveTab('credit_report')}
+                onClick={() => handleNavigateTab('credit_report')}
                 className="bg-slate-900 border border-slate-800 hover:border-orange-500/50 rounded-3xl p-5 cursor-pointer transition active:scale-[0.99] space-y-2 group shadow-md"
               >
                 <div className="flex items-center justify-between">
@@ -1008,7 +1097,7 @@ export default function App() {
               </div>
 
               <div
-                onClick={() => setActiveTab('change_report')}
+                onClick={() => handleNavigateTab('change_report')}
                 className="bg-slate-900 border border-slate-800 hover:border-emerald-500/50 rounded-3xl p-5 cursor-pointer transition active:scale-[0.99] space-y-2 group shadow-md"
               >
                 <div className="flex items-center justify-between">
@@ -1025,7 +1114,7 @@ export default function App() {
               </div>
 
               <div
-                onClick={() => setActiveTab('cash_balancing')}
+                onClick={() => handleNavigateTab('cash_balancing')}
                 className="bg-slate-900 border border-slate-800 hover:border-purple-500/50 rounded-3xl p-5 cursor-pointer transition active:scale-[0.99] space-y-2 group shadow-md"
               >
                 <div className="flex items-center justify-between">
@@ -1042,7 +1131,7 @@ export default function App() {
               </div>
 
               <div
-                onClick={() => setActiveTab('data_management')}
+                onClick={() => handleNavigateTab('data_management')}
                 className="bg-gradient-to-br from-indigo-950/80 to-slate-900 border border-indigo-500/40 hover:border-indigo-400 rounded-3xl p-5 cursor-pointer transition active:scale-[0.99] space-y-2 group shadow-md md:col-span-2"
               >
                 <div className="flex items-center justify-between">
@@ -1072,9 +1161,9 @@ export default function App() {
                 ? salePreselectedCustomer
                 : salePreselectedCustomer?.name
             }
-            onNavigateHome={() => setActiveTab('home')}
-            onNavigateToPOS={() => setActiveTab('pos')}
-            onNavigateToCreditReport={() => setActiveTab('credit_report')}
+            onNavigateHome={handleReturnToPrimary}
+            onNavigateToPOS={() => handleNavigateTab('pos')}
+            onNavigateToCreditReport={() => handleNavigateTab('credit_report')}
             onNavigateToDirectGrv={handleNavigateToDirectGrv}
           />
         )}
@@ -1085,14 +1174,14 @@ export default function App() {
             <CashBalancingModule
               currentUser={currentUser}
               initialSubTab="form1"
-              onNavigateHome={() => setActiveTab('home')}
-              onNavigateToPOS={() => setActiveTab('pos')}
-              onNavigateToCreditReport={() => setActiveTab('credit_report')}
+              onNavigateHome={handleReturnToPrimary}
+              onNavigateToPOS={() => handleNavigateTab('pos')}
+              onNavigateToCreditReport={() => handleNavigateTab('credit_report')}
               onNavigateToDirectGrv={handleNavigateToDirectGrv}
             />
             <ExchangeRatesModal
               isOpen={true}
-              onClose={() => setActiveTab('cash_balancing')}
+              onClose={handleGoBack}
               currentUser={currentUser}
             />
           </div>
@@ -1102,7 +1191,7 @@ export default function App() {
         {activeTab === 'dashboard' && (
           <HomeDashboard
             currentUser={currentUser}
-            onNavigateTab={(tab) => setActiveTab(tab)}
+            onNavigateTab={(tab) => handleNavigateTab(tab)}
             onOpenSyncModal={() => setIsSyncModalOpen(true)}
             onOpenAdminModal={() => setIsAdminModalOpen(true)}
             onLogout={handleLogout}
@@ -1114,8 +1203,8 @@ export default function App() {
           <CashBalancingModule
             currentUser={currentUser}
             initialSubTab="form1"
-            onNavigateHome={() => setActiveTab('home')}
-            onNavigateToPOS={() => setActiveTab('pos')}
+            onNavigateHome={handleReturnToPrimary}
+            onNavigateToPOS={() => handleNavigateTab('pos')}
             onNavigateToDirectGrv={handleNavigateToDirectGrv}
           />
         )}
@@ -1124,8 +1213,8 @@ export default function App() {
           <CashBalancingModule
             currentUser={currentUser}
             initialSubTab="form2"
-            onNavigateHome={() => setActiveTab('home')}
-            onNavigateToPOS={() => setActiveTab('pos')}
+            onNavigateHome={handleReturnToPrimary}
+            onNavigateToPOS={() => handleNavigateTab('pos')}
             onNavigateToDirectGrv={handleNavigateToDirectGrv}
           />
         )}
@@ -1134,9 +1223,9 @@ export default function App() {
         {(activeTab === 'sales_report' || activeTab === 'sales') && (
           <SalesReport
             currentUser={currentUser}
-            onNavigateToPOS={() => setActiveTab('pos')}
-            onNavigateToInventory={() => setActiveTab('inventory')}
-            onClose={() => setActiveTab('home')}
+            onNavigateToPOS={() => handleNavigateTab('pos')}
+            onNavigateToInventory={() => handleNavigateTab('inventory')}
+            onClose={handleGoBack}
           />
         )}
 
@@ -1144,8 +1233,8 @@ export default function App() {
         {activeTab === 'income_statement' && (
           <IncomeStatement
             currentUser={currentUser}
-            onNavigateToFixedCosts={() => setActiveTab('fixed_costs')}
-            onNavigateToWhereIsMyMoney={() => setActiveTab('cash_balancing')}
+            onNavigateToFixedCosts={() => handleNavigateTab('fixed_costs')}
+            onNavigateToWhereIsMyMoney={() => handleNavigateTab('cash_balancing')}
           />
         )}
 
@@ -1153,8 +1242,8 @@ export default function App() {
         {activeTab === 'fixed_costs' && (
           <FixedCosts
             currentUser={currentUser}
-            onBack={() => setActiveTab('reports')}
-            onNavigateToIncomeStatement={() => setActiveTab('income_statement')}
+            onBack={handleGoBack}
+            onNavigateToIncomeStatement={() => handleNavigateTab('income_statement')}
           />
         )}
 
@@ -1162,8 +1251,15 @@ export default function App() {
           <CashBalancingModule
             currentUser={currentUser}
             initialSubTab="form4"
-            onNavigateHome={() => setActiveTab('home')}
-            onNavigateToPOS={() => setActiveTab('pos')}
+            initialDate={eodRedirectDate}
+            onNavigateHome={() => {
+              setEodRedirectDate(null);
+              handleReturnToPrimary();
+            }}
+            onNavigateToPOS={() => {
+              setEodRedirectDate(null);
+              handleNavigateTab('pos');
+            }}
             onNavigateToDirectGrv={handleNavigateToDirectGrv}
           />
         )}
@@ -1175,11 +1271,11 @@ export default function App() {
             onSelectCustomerForSale={handleCreateSaleForCustomer}
             onNavigateToCreditReport={(customerName) => {
               setSalePreselectedCustomer(customerName);
-              setActiveTab('credit_report');
+              handleNavigateTab('credit_report');
             }}
             onNavigateToChangeReport={(customerName) => {
               setSalePreselectedCustomer(customerName);
-              setActiveTab('change_report');
+              handleNavigateTab('change_report');
             }}
           />
         )}
@@ -1190,9 +1286,9 @@ export default function App() {
             currentUser={currentUser}
             onNavigateToForm3={(customerName) => {
               if (customerName) setSalePreselectedCustomer(customerName);
-              setActiveTab('cash_balancing');
+              handleNavigateTab('cash_balancing');
             }}
-            onClose={() => setActiveTab('home')}
+            onClose={handleGoBack}
           />
         )}
 
@@ -1202,63 +1298,51 @@ export default function App() {
             currentUser={currentUser}
             onNavigateToForm3={(customerName) => {
               if (customerName) setSalePreselectedCustomer(customerName);
-              setActiveTab('sales');
+              handleNavigateTab('sales');
             }}
-            onClose={() => setActiveTab('home')}
+            onClose={handleGoBack}
           />
         )}
 
         {/* POS TERMINAL AUDIT LOG & SECURITY VIEW */}
         {activeTab === 'audit_log' && (
-          <AuditLogView onBack={() => setActiveTab('reports')} />
+          <AuditLogView onBack={handleGoBack} />
         )}
 
         {/* SUPPLIER DATABASE (CRUD + INVOICE HISTORY) */}
         {activeTab === 'suppliers' && (
           <SupplierListScreen
             currentUser={currentUser}
-            onNavigateToGRN={(supplierName) => {
-              setActiveTab('goods_received');
+            onNavigateToGRN={(_supplierName) => {
+              handleNavigateTab('goods_received');
             }}
-            onNavigateHome={() => setActiveTab('home')}
+            onNavigateHome={handleReturnToPrimary}
           />
         )}
 
         {/* DAILY GOODS RECEIVED ADMIN REPORT */}
         {activeTab === 'grn_daily_report' && (
           <DailyGoodsReceivedReport
-            onGoToGRN={() => setActiveTab('goods_received')}
+            onGoToGRN={() => handleNavigateTab('goods_received')}
           />
         )}
 
         {/* DIRECT SUPPLIES DELIVERY (GRV) - Standalone module accessible to Cashiers, Supervisors & Managers */}
         {activeTab === 'direct_grv' && (
           <div className="space-y-4 animate-fadeIn">
-            <div className="flex items-center justify-between pb-1">
+            <div className="flex items-center justify-end gap-2">
               <button
                 type="button"
-                onClick={() => handleNavigateTab('home')}
-                className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white text-xs font-bold transition border border-slate-800 flex items-center gap-1.5 cursor-pointer"
+                onClick={() => handleNavigateTab('pos')}
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow cursor-pointer"
               >
-                &larr; Back to Home
+                Open POS Register
               </button>
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] text-slate-400 font-mono">
-                  Direct Delivery Receiving Voucher (GRV)
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleNavigateTab('pos')}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow cursor-pointer"
-                >
-                  POS
-                </button>
-              </div>
             </div>
             <DirectGoodsReceivedView
               currentUser={currentUser}
               onGoToMaster={() => handleNavigateTab('inventory')}
-              onGoToHome={() => handleNavigateTab('home')}
+              onGoToHome={handleReturnToPrimary}
               onOpenReorderHub={() => handleNavigateTab('procurement_reorder')}
               preselectedGrvId={targetDirectGrvId}
               onClearPreselectedGrv={() => setTargetDirectGrvId(null)}
@@ -1347,7 +1431,7 @@ export default function App() {
         {(activeTab === 'staff_access' || activeTab === 'salespeople') && (
           <StaffAccessManagementScreen
             currentUser={currentUser}
-            onNavigateHome={() => setActiveTab('home')}
+            onNavigateHome={handleReturnToPrimary}
             onNavigateTab={(tab) => handleNavigateTab(tab)}
           />
         )}
@@ -1356,7 +1440,7 @@ export default function App() {
         {activeTab === 'branch_setup' && (
           <BranchSetupScreen
             currentUser={currentUser}
-            onNavigateHome={() => setActiveTab('home')}
+            onNavigateHome={handleReturnToPrimary}
             onNavigateTab={(tab) => handleNavigateTab(tab)}
           />
         )}
@@ -1367,9 +1451,9 @@ export default function App() {
             <SuperAdminDashboard
               isOpen={true}
               currentUser={currentUser}
-              onClose={() => setActiveTab('dashboard')}
+              onClose={handleGoBack}
               onOpenSheetSetup={() => setIsSyncModalOpen(true)}
-              onOpenReportBuilder={() => setActiveTab('custom_reports')}
+              onOpenReportBuilder={() => handleNavigateTab('custom_reports')}
             />
           ) : (
             <div className="p-8 text-center bg-slate-900 border border-red-500/40 rounded-3xl space-y-4 max-w-lg mx-auto mt-12 shadow-2xl">
@@ -1382,10 +1466,10 @@ export default function App() {
               </p>
               <button
                 type="button"
-                onClick={() => setActiveTab('home')}
+                onClick={handleReturnToPrimary}
                 className="px-6 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-sm font-bold transition cursor-pointer"
               >
-                Return to POS Home
+                Return to Primary Screen
               </button>
             </div>
           )
@@ -1396,8 +1480,8 @@ export default function App() {
           <DataManagementHub
             currentUser={currentUser}
             initialTab="inventory"
-            onNavigateHome={() => setActiveTab('home')}
-            onNavigateTab={(tab) => setActiveTab(tab)}
+            onNavigateHome={handleReturnToPrimary}
+            onNavigateTab={(tab) => handleNavigateTab(tab)}
           />
         )}
 
@@ -1440,10 +1524,10 @@ export default function App() {
               </p>
               <button
                 type="button"
-                onClick={() => setActiveTab('home')}
+                onClick={handleReturnToPrimary}
                 className="px-6 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-sm font-bold transition cursor-pointer"
               >
-                Return to POS Home
+                Return to Primary Screen
               </button>
             </div>
           )
@@ -1457,11 +1541,11 @@ export default function App() {
               initialTemplateId={editingReportTemplateId}
               onClose={() => {
                 setEditingReportTemplateId(null);
-                setActiveTab('custom_reports');
+                handleNavigateTab('custom_reports');
               }}
-              onSaved={(saved) => {
+              onSaved={(_saved) => {
                 setEditingReportTemplateId(null);
-                setActiveTab('custom_reports');
+                handleNavigateTab('custom_reports');
               }}
             />
           ) : (
@@ -1475,7 +1559,7 @@ export default function App() {
               </p>
               <button
                 type="button"
-                onClick={() => setActiveTab('reports')}
+                onClick={() => handleNavigateTab('reports')}
                 className="px-6 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-sm font-bold transition cursor-pointer"
               >
                 Return to Standard Reports
@@ -1491,13 +1575,13 @@ export default function App() {
               currentUser={currentUser}
               onCreateNewReport={() => {
                 setEditingReportTemplateId(null);
-                setActiveTab('report_builder');
+                handleNavigateTab('report_builder');
               }}
               onEditReport={(templateId) => {
                 setEditingReportTemplateId(templateId);
-                setActiveTab('report_builder');
+                handleNavigateTab('report_builder');
               }}
-              onBack={() => setActiveTab('reports')}
+              onBack={handleGoBack}
             />
           ) : (
             <div className="p-8 text-center bg-slate-900 border border-red-500/40 rounded-3xl space-y-4 max-w-lg mx-auto mt-12 shadow-2xl">
@@ -1510,7 +1594,7 @@ export default function App() {
               </p>
               <button
                 type="button"
-                onClick={() => setActiveTab('reports')}
+                onClick={() => handleNavigateTab('reports')}
                 className="px-6 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-sm font-bold transition cursor-pointer"
               >
                 Return to Standard Reports
@@ -1521,10 +1605,11 @@ export default function App() {
 
         {/* SCALABLE P2P WIFI MESH SYNC HUB */}
         {(activeTab === 'p2p_mesh' || activeTab === 'connectivity') && (
-          <P2PMeshSyncHub onBack={() => setActiveTab('home')} />
+          <P2PMeshSyncHub onBack={handleGoBack} />
         )}
           </Suspense>
           </ModuleErrorBoundary>
+          </>
         )}
       </main>
 
@@ -1571,7 +1656,7 @@ export default function App() {
               onOpenSheetSetup={() => setIsSyncModalOpen(true)}
               onOpenReportBuilder={() => {
                 setIsSuperAdminModalOpen(false);
-                setActiveTab('custom_reports');
+                handleNavigateTab('custom_reports');
               }}
             />
           </Suspense>

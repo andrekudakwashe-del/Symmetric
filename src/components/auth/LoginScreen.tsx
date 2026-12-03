@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { Salesperson, Branch, StocktakeGuestPass, TemporaryCasualAccount } from '../../types';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import { ModuleErrorBoundary } from '../common/ModuleErrorBoundary';
+import { AppModal } from '../ui/AppModal';
 import {
   getSalespeople,
   getRawStoredSalespeople,
@@ -2022,125 +2023,108 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       </div>
 
       {/* Forgot Password Modal (Step 3 Teaser & Spec) */}
-      {showForgotPasswordModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <HelpCircle className="w-5 h-5 text-amber-400" />
-                <h3 className="text-base font-black text-white">Forgot Password</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowForgotPasswordModal(false);
-                  setRecoveryStatus(null);
-                }}
-                className="text-slate-400 hover:text-white text-xs"
-              >
-                ✕
-              </button>
-            </div>
-
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Enter your registered owner email. In <span className="text-amber-400 font-bold">Step 3</span>, this will initiate the internationally approved password recovery flow (secure token verification) connecting directly to your Google Apps Script &amp; Sheets backend.
-            </p>
-
-            <div className="space-y-3">
-              <div>
-                <label className="text-[11px] font-bold text-slate-300 block mb-1">
-                  Registered Owner Email
-                </label>
-                <input
-                  type="email"
-                  value={recoveryEmail || ownerEmail}
-                  onChange={(e) => setRecoveryEmail(e.target.value)}
-                  placeholder="owner@yourbusiness.com"
-                  className="w-full bg-slate-950 border border-slate-700 text-white rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-amber-500"
-                />
-              </div>
-
-              {recoveryStatus && (
-                <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-200 text-xs font-medium">
-                  {recoveryStatus}
-                </div>
-              )}
-
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRecoveryStatus('Password recovery protocol is staged for Step 3. Your email has been validated.');
-                  }}
-                  className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition shadow-md"
-                >
-                  Request Reset Token
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowForgotPasswordModal(false);
-                    setRecoveryStatus(null);
-                  }}
-                  className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
+      <AppModal
+        isOpen={showForgotPasswordModal}
+        onClose={() => {
+          setShowForgotPasswordModal(false);
+          setRecoveryStatus(null);
+        }}
+        title="Forgot Password"
+        headerIcon={<HelpCircle className="w-5 h-5 text-amber-400" />}
+        maxWidthClass="max-w-sm"
+        modalId="login_forgot_password_modal"
+        bodyClassName="p-5 sm:p-6 space-y-4"
+        footer={
+          <div className="flex gap-2 w-full">
+            <button
+              type="button"
+              onClick={() => {
+                setRecoveryStatus('Password recovery protocol is staged for Step 3. Your email has been validated.');
+              }}
+              className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition shadow-md"
+            >
+              Request Reset Token
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowForgotPasswordModal(false);
+                setRecoveryStatus(null);
+              }}
+              className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition"
+            >
+              Close
+            </button>
           </div>
+        }
+      >
+        <p className="text-xs text-slate-400 leading-relaxed">
+          Enter your registered owner email. In <span className="text-amber-400 font-bold">Step 3</span>, this will initiate the internationally approved password recovery flow (secure token verification) connecting directly to your Google Apps Script &amp; Sheets backend.
+        </p>
+
+        <div className="space-y-3">
+          <div>
+            <label className="text-[11px] font-bold text-slate-300 block mb-1">
+              Registered Owner Email
+            </label>
+            <input
+              type="email"
+              value={recoveryEmail || ownerEmail}
+              onChange={(e) => setRecoveryEmail(e.target.value)}
+              placeholder="owner@yourbusiness.com"
+              className="w-full bg-slate-950 border border-slate-700 text-white rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-amber-500"
+            />
+          </div>
+
+          {recoveryStatus && (
+            <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-200 text-xs font-medium">
+              {recoveryStatus}
+            </div>
+          )}
         </div>
-      )}
+      </AppModal>
 
       {/* Deregister / Switch Store Modal */}
-      {showDeregisterModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-amber-500/40 rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 animate-fadeIn">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <Unlink className="w-5 h-5 text-amber-400" />
-                <h3 className="text-base font-black text-white">Switch Store / Terminal</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowDeregisterModal(false)}
-                className="text-slate-400 hover:text-white text-xs"
-              >
-                ✕
-              </button>
-            </div>
-
-            <p className="text-xs text-slate-300 leading-relaxed">
-              This terminal is currently bound to{' '}
-              <strong className="text-white">
-                {registeredCompanyName || companies.find((c) => c.company_id === selectedCompanyId)?.company_name || selectedCompanyId}
-              </strong>
-              .
-            </p>
-            <p className="text-[11px] text-slate-400 leading-relaxed">
-              Unlinking will return this device to Step 1 (Terminal Registration) so another store or business owner can register it.
-            </p>
-
-            <div className="flex gap-2 pt-2">
-              <button
-                type="button"
-                onClick={handleDeregisterDevice}
-                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs transition shadow-md flex items-center justify-center gap-1.5"
-              >
-                <Unlink className="w-3.5 h-3.5" />
-                <span>Unlink Terminal</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowDeregisterModal(false)}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition"
-              >
-                Cancel
-              </button>
-            </div>
+      <AppModal
+        isOpen={showDeregisterModal}
+        onClose={() => setShowDeregisterModal(false)}
+        title="Switch Store / Terminal"
+        headerIcon={<Unlink className="w-5 h-5 text-amber-400" />}
+        maxWidthClass="max-w-sm"
+        modalId="login_deregister_terminal_modal"
+        panelClassName="border-amber-500/40"
+        bodyClassName="p-5 sm:p-6 space-y-3"
+        footer={
+          <div className="flex gap-2 w-full">
+            <button
+              type="button"
+              onClick={handleDeregisterDevice}
+              className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs transition shadow-md flex items-center justify-center gap-1.5"
+            >
+              <Unlink className="w-3.5 h-3.5" />
+              <span>Unlink Terminal</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowDeregisterModal(false)}
+              className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition"
+            >
+              Cancel
+            </button>
           </div>
-        </div>
-      )}
+        }
+      >
+        <p className="text-xs text-slate-300 leading-relaxed">
+          This terminal is currently bound to{' '}
+          <strong className="text-white">
+            {registeredCompanyName || companies.find((c) => c.company_id === selectedCompanyId)?.company_name || selectedCompanyId}
+          </strong>
+          .
+        </p>
+        <p className="text-[11px] text-slate-400 leading-relaxed">
+          Unlinking will return this device to Step 1 (Terminal Registration) so another store or business owner can register it.
+        </p>
+      </AppModal>
 
       {/* Encrypted Backup Restore Modal (Stage 1 & Stage 2) */}
       {showRestoreModal && (

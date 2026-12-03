@@ -37,6 +37,7 @@ import {
   Play,
   RefreshCw,
 } from 'lucide-react';
+import { AppModal } from '../ui/AppModal';
 
 interface BluetoothPrinterModalProps {
   isOpen: boolean;
@@ -313,88 +314,97 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-      <div className="w-full max-w-xl bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-blue-900/70 via-indigo-900/60 to-slate-900 px-6 py-4 border-b border-slate-800 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="p-2.5 rounded-2xl bg-blue-500/20 text-blue-400 border border-blue-500/30 shadow-inner">
-              <Printer className="w-6 h-6" />
-            </div>
-            <div>
-              <h2 className="text-base font-black text-white flex items-center space-x-2">
-                <span>Printer & Receipt Setup</span>
-              </h2>
-              <p className="text-xs text-slate-400">
-                Configure thermal receipt layout, tenant branding, & printer functions
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center space-x-2">
-            {isIframe && (
-              <a
-                href={window.location.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center space-x-1 transition shadow"
-                title="Open in new browser window for direct Bluetooth device pairing"
-              >
-                <span>Open in Tab</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-xl bg-slate-800 text-slate-400 hover:text-white transition"
-            >
-              ✕
-            </button>
-          </div>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      modalId="bluetooth_printer_modal"
+      zIndexClass="z-[60]"
+      maxWidthClass="max-w-xl"
+      title="Printer & Receipt Setup"
+      subtitle="Configure thermal receipt layout, tenant branding, & printer functions"
+      headerIcon={
+        <div className="p-2 rounded-2xl bg-blue-500/20 text-blue-400 border border-blue-500/30 shadow-inner">
+          <Printer className="w-5 h-5" />
         </div>
-
-        {/* Tab Navigation */}
-        <div className="flex items-center border-b border-slate-800 bg-slate-950/50 px-6 text-xs font-bold">
+      }
+      headerClassName="bg-gradient-to-r from-blue-900/70 via-indigo-900/60 to-slate-900 border-slate-800 text-white"
+      headerActions={
+        isIframe ? (
+          <a
+            href={window.location.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center space-x-1 transition shadow"
+            title="Open in new browser window for direct Bluetooth device pairing"
+          >
+            <span>Open in Tab</span>
+            <ExternalLink className="w-3 h-3" />
+          </a>
+        ) : undefined
+      }
+      headerTabs={
+        <div className="flex items-center text-xs font-bold gap-1">
           <button
             type="button"
             onClick={() => setActiveTab('receipt')}
-            className={`py-3 px-4 border-b-2 flex items-center space-x-2 transition ${
+            className={`py-2 px-3 rounded-xl flex items-center space-x-1.5 whitespace-nowrap transition ${
               activeTab === 'receipt'
-                ? 'border-blue-500 text-blue-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'bg-blue-600 text-white shadow'
+                : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
             }`}
           >
-            <FileText className="w-4 h-4" />
+            <FileText className="w-3.5 h-3.5" />
             <span>Receipt Info & Branding</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('hardware')}
-            className={`py-3 px-4 border-b-2 flex items-center space-x-2 transition ${
+            className={`py-2 px-3 rounded-xl flex items-center space-x-1.5 whitespace-nowrap transition ${
               activeTab === 'hardware'
-                ? 'border-blue-500 text-blue-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'bg-blue-600 text-white shadow'
+                : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
             }`}
           >
-            <Zap className="w-4 h-4" />
+            <Zap className="w-3.5 h-3.5" />
             <span>Printer & Auto-Print</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('preview')}
-            className={`py-3 px-4 border-b-2 flex items-center space-x-2 transition ${
+            className={`py-2 px-3 rounded-xl flex items-center space-x-1.5 whitespace-nowrap transition ${
               activeTab === 'preview'
-                ? 'border-blue-500 text-blue-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'bg-blue-600 text-white shadow'
+                : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
             }`}
           >
-            <Eye className="w-4 h-4" />
+            <Eye className="w-3.5 h-3.5" />
             <span>Live Slip Preview</span>
           </button>
         </div>
+      }
+      bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-5 text-slate-200"
+      footer={
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={handleTestPrint}
+            disabled={isBusy}
+            className="py-2.5 px-4 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-bold rounded-xl transition flex items-center space-x-1.5 active:scale-95"
+          >
+            <Printer className="w-4 h-4 text-slate-400" />
+            <span>Print Test Slip ({config.paperWidth})</span>
+          </button>
 
-        {/* Modal Body */}
-        <div className="p-6 space-y-5 overflow-y-auto flex-1 text-slate-200">
+          <button
+            type="button"
+            onClick={onClose}
+            className="py-2.5 px-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold rounded-xl transition shadow-md active:scale-95"
+          >
+            Save & Done
+          </button>
+        </div>
+      }
+    >
           {/* Notifications */}
           {errorMsg && (
             <div className="bg-rose-950/60 border border-rose-800 text-rose-300 p-3 rounded-2xl text-xs flex items-center justify-between">
@@ -1035,29 +1045,6 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
               </div>
             </div>
           )}
-        </div>
-
-        {/* Modal Footer */}
-        <div className="p-4 bg-slate-950 border-t border-slate-800 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={handleTestPrint}
-            disabled={isBusy}
-            className="py-2.5 px-4 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-bold rounded-xl transition flex items-center space-x-1.5 active:scale-95"
-          >
-            <Printer className="w-4 h-4 text-slate-400" />
-            <span>Print Test Slip ({config.paperWidth})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="py-2.5 px-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold rounded-xl transition shadow-md active:scale-95"
-          >
-            Save & Done
-          </button>
-        </div>
-      </div>
-    </div>
+    </AppModal>
   );
 };

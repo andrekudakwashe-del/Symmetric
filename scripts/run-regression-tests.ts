@@ -1317,6 +1317,528 @@ const suites: TestCase[] = [
       }
     },
   },
+  {
+    name: '15. EOD Option A Auto-Rollover, Day-Lock Loop Fix, Retained Float Carryover & Owner-Only Reopen',
+    run: async () => {
+      const {
+        addDaysToDateString,
+        getTodayDateString,
+        getActiveBusinessDate,
+        saveBusinessDayClosure,
+        isBusinessDayClosed,
+        checkPreviousBusinessDayStatus,
+        reopenBusinessDayClosure,
+        calculateSalespersonCashBalancing,
+        getCashLogs,
+        getAuditLogs,
+        setCurrentBranchId,
+        setCurrentCompanyId,
+      } = await import('../src/db/roomDatabase');
+      const { setStored } = await import('../src/db/roomStorageEngine');
+      const { getAllMovements } = await import('../src/db/cashLedger');
+      const { handoverTillToSafe, getCashierRetainedFloat } = await import(
+        '../src/services/cashCustodyService'
+      );
+
+      // Provide a clean Node-compatible localStorage shim if needed
+      const lsMap = new Map<string, string>();
+      if (typeof (globalThis as any).localStorage === 'undefined' || typeof (globalThis as any).localStorage.setItem !== 'function') {
+        (globalThis as any).localStorage = {
+          getItem: (k: string) => (lsMap.has(k) ? lsMap.get(k)! : null),
+          setItem: (k: string, v: string) => { lsMap.set(k, String(v)); },
+          removeItem: (k: string) => { lsMap.delete(k); },
+          clear: () => { lsMap.clear(); },
+        };
+      } else {
+        (globalThis as any).localStorage.removeItem('saimetric_cashier_retained_floats');
+      }
+
+      // Clean isolated Room DB stores for branch BR-EOD-1
+      setCurrentCompanyId('COMP-EOD');
+      setCurrentBranchId('BR-EOD-1');
+      setStored(STORAGE_KEYS.BUSINESS_DAY_CLOSURES, []);
+      setStored(STORAGE_KEYS.SALES, []);
+      setStored(STORAGE_KEYS.CASH_LOGS, []);
+      setStored(STORAGE_KEYS.CASH_MOVEMENTS, []);
+      setStored(STORAGE_KEYS.CASH_ACCOUNTS, []);
+      setStored(STORAGE_KEYS.CASH_TRANSFERS, []);
+      setStored(STORAGE_KEYS.AUDIT_LOGS, []);
+
+      const today = getTodayDateString();
+      const yesterday = addDaysToDateString(today, -1);
+      const twoDaysAgo = addDaysToDateString(today, -2);
+      const tomorrow = addDaysToDateString(today, 1);
+
+      const owner: any = {
+        id: 'USR-OWN-EOD',
+        name: 'Store Owner',
+        role: 'OWNER',
+        pin: '7744',
+        branchId: 'BR-EOD-1',
+        companyId: 'COMP-EOD',
+        active: true,
+        createdAt: new Date().toISOString(),
+      };
+      const cashier: any = {
+        id: 'USR-CASH-EOD',
+        name: 'Kudzai Moyo',
+        role: 'Cashier',
+        pin: '1234',
+        branchId: 'BR-EOD-1',
+        companyId: 'COMP-EOD',
+        active: true,
+        createdAt: new Date().toISOString(),
+      };
+      setStored(STORAGE_KEYS.SALESPEOPLE, [owner, cashier]);
+
+      // 15a. Seed a voided sale on D-2 (must be ignored) and a paid sale with ISO timestamp date on D-1 (must trigger Day-Lock)
+      const seededSales = [
+        {
+          id: 'INV-VOID-D2',
+          date: twoDaysAgo,
+          timestamp: `${twoDaysAgo}T10:00:00.000Z`,
+          total: 50,
+          subtotal: 50,
+          discount: 0,
+          tax: 0,
+          paymentMethod: 'Cash',
+          status: 'Voided',
+          branchId: 'BR-EOD-1',
+          companyId: 'COMP-EOD',
+          staffId: cashier.id,
+          staffName: cashier.name,
+          customerName: 'Walk-in',
+          items: [],
+          itemsSummary: '',
+        },
+        {
+          id: 'INV-PAID-D1',
+          date: `${yesterday}T15:30:00.000Z`,
+          timestamp: `${yesterday}T15:30:00.000Z`,
+          total: 120,
+          subtotal: 120,
+          discount: 0,
+          tax: 0,
+          paymentMethod: 'Cash',
+          status: 'Paid',
+          branchId: 'BR-EOD-1',
+          companyId: 'COMP-EOD',
+          staffId: cashier.id,
+          staffName: cashier.name,
+          customerName: 'Walk-in',
+          items: [],
+          itemsSummary: '',
+        },
+      ];
+      setStored(STORAGE_KEYS.SALES, seededSales);
+
+      const lockCheckBefore = checkPreviousBusinessDayStatus('BR-EOD-1');
+      assert.equal(lockCheckBefore.requiresEod, true, 'Unclosed paid sale on D-1 must trigger Day-Lock');
+      assert.equal(lockCheckBefore.unclosedDate, yesterday, 'Day-Lock must ignore voided D-2 sale and point to D-1');
+
+      // 15b. Closing D-1 immediately clears Day-Lock on the SAME device
+      const closeYest = saveBusinessDayClosure({
+        id: `EOD-${yesterday.replace(/-/g, '')}-BR-EOD-1`,
+        date: yesterday,
+        branchId: 'BR-EOD-1',
+        branchName: 'EOD Test Branch',
+        companyId: 'COMP-EOD',
+        closedAt: new Date().toISOString(),
+        closedBySupervisorId: owner.id,
+        closedBySupervisorName: owner.name,
+        closedByManagerId: owner.id,
+        closedByManagerName: owner.name,
+        status: 'CLOSED',
+        zReport: {
+          grossSales: 120,
+          cashSales: 120,
+          ecocashSales: 0,
+          zigSales: 0,
+          creditExtended: 0,
+          cashInTotal: 120,
+          cashOutTotal: 0,
+          expectedCash: 120,
+          actualCashCounted: 120,
+          variance: 0,
+          totalDirectProcurements: 0,
+          totalExpenses: 0,
+          totalShopUse: 0,
+          totalSurplusSweptToSafe: 100,
+          totalElectronicTransferredToBank: 0,
+          totalCashLifts: 0,
+        },
+        synced: false,
+      });
+      assert.equal(closeYest.success, true);
+      assert.equal(closeYest.closure?.zReportNumber, 'Z-0001');
+      assert.equal(isBusinessDayClosed(yesterday, 'BR-EOD-1'), true);
+
+      const lockCheckAfter = checkPreviousBusinessDayStatus('BR-EOD-1');
+      assert.equal(lockCheckAfter.requiresEod, false, 'Closing D-1 must immediately clear Day-Lock');
+      assert.equal(getActiveBusinessDate('BR-EOD-1'), today);
+
+      // 15c. Retained Float Carryover on today -> synced CashLog + CashMovement + Form 4 tomorrow
+      const handoverRes = handoverTillToSafe({
+        cashierId: cashier.id,
+        cashierName: cashier.name,
+        totalCountedCash: 150,
+        retainedFloat: 25,
+        businessDate: today,
+        supervisor: owner,
+        destinationTarget: 'SAFE',
+        notes: 'EOD cash-up handover',
+      });
+      assert.equal(handoverRes.success, true, `Handover failed: ${handoverRes.message}`);
+      assert.equal(getCashierRetainedFloat(cashier.id, tomorrow, 'BR-EOD-1'), 25);
+
+      const carryLogId = `FLOAT-CARRY-BR-EOD-1-${cashier.id}-${tomorrow}`;
+      const carryMovId = `MOV-CARRY-BR-EOD-1-${cashier.id}-${tomorrow}`;
+      assert.ok(
+        getCashLogs().some((l) => l.id === carryLogId && l.date === tomorrow && l.in === 25),
+        'Retained float must write synced FLOAT-CARRY CashLog for D+1'
+      );
+      assert.ok(
+        getAllMovements().some((m) => m.id === carryMovId && m.type === 'opening_float' && m.amount === 25),
+        'Retained float must write synced MOV-CARRY opening_float CashMovement for D+1'
+      );
+
+      const tomorrowBalancing = calculateSalespersonCashBalancing(
+        cashier.id,
+        cashier.name,
+        tomorrow,
+        undefined,
+        'BR-EOD-1'
+      );
+      assert.equal(tomorrowBalancing.float, 25, 'Form 4 on D+1 must automatically reflect $25 retained float');
+      assert.equal(tomorrowBalancing.expectedCash, 25, 'Expected cash on D+1 must start at $25 retained float');
+
+      // Re-running handover with $0 retained float must clear the D+1 carryover so stale $25 never resurrects
+      const zeroFloatRes = handoverTillToSafe({
+        cashierId: cashier.id,
+        cashierName: cashier.name,
+        totalCountedCash: 25,
+        retainedFloat: 0,
+        businessDate: today,
+        supervisor: owner,
+        destinationTarget: 'SAFE',
+        notes: 'Full cash sweep — $0 retained float',
+      });
+      assert.equal(zeroFloatRes.success, true);
+      assert.equal(getCashierRetainedFloat(cashier.id, tomorrow, 'BR-EOD-1'), 0);
+      assert.ok(
+        !getCashLogs().some((l) => l.id === carryLogId),
+        '$0 retained float handover must remove stale FLOAT-CARRY CashLog'
+      );
+      assert.ok(
+        !getAllMovements().some((m) => m.id === carryMovId),
+        '$0 retained float handover must remove stale MOV-CARRY CashMovement'
+      );
+
+      // 15d. Closing today (Option A) immediately rolls Active Business Date to tomorrow (D+1)
+      const closeToday = saveBusinessDayClosure({
+        id: `EOD-${today.replace(/-/g, '')}-BR-EOD-1`,
+        date: today,
+        branchId: 'BR-EOD-1',
+        branchName: 'EOD Test Branch',
+        companyId: 'COMP-EOD',
+        closedAt: new Date().toISOString(),
+        closedBySupervisorId: owner.id,
+        closedBySupervisorName: owner.name,
+        closedByManagerId: owner.id,
+        closedByManagerName: owner.name,
+        status: 'CLOSED',
+        zReport: {
+          grossSales: 200,
+          cashSales: 200,
+          ecocashSales: 0,
+          zigSales: 0,
+          creditExtended: 0,
+          cashInTotal: 200,
+          cashOutTotal: 0,
+          expectedCash: 200,
+          actualCashCounted: 200,
+          variance: 0,
+          totalDirectProcurements: 0,
+          totalExpenses: 0,
+          totalShopUse: 15,
+          totalSurplusSweptToSafe: 175,
+          totalElectronicTransferredToBank: 0,
+          totalCashLifts: 0,
+        },
+        synced: false,
+      });
+      assert.equal(closeToday.success, true);
+      assert.equal(closeToday.closure?.zReportNumber, 'Z-0002', 'Z-Report sequence must increment to Z-0002');
+      assert.equal(closeToday.closure?.nextBusinessDate, tomorrow);
+      assert.equal(
+        getActiveBusinessDate('BR-EOD-1'),
+        tomorrow,
+        'Option A: closing today must immediately roll activeBusinessDate to tomorrow without waiting for midnight'
+      );
+
+      // 15e. Owner-Only Reopen Closed Day security checks + Audit Log
+      const cashierReopen = reopenBusinessDayClosure(today, cashier, '1234', 'Trying to reopen', 'BR-EOD-1');
+      assert.equal(cashierReopen.success, false, 'Cashier must not be allowed to reopen sealed EOD day');
+
+      const badPinReopen = reopenBusinessDayClosure(today, owner, '0000', 'Testing 0000 bypass', 'BR-EOD-1');
+      assert.equal(badPinReopen.success, false, 'Hardcoded 0000 PIN must be rejected on reopen');
+
+      const shortReasonReopen = reopenBusinessDayClosure(today, owner, '7744', 'fix', 'BR-EOD-1');
+      assert.equal(shortReasonReopen.success, false, 'Short audit reason must be rejected on reopen');
+
+      const ownerReopen = reopenBusinessDayClosure(
+        today,
+        owner,
+        '7744',
+        'Correcting missed EcoCash batch reference',
+        'BR-EOD-1'
+      );
+      assert.equal(ownerReopen.success, true, `Owner reopen failed: ${ownerReopen.message}`);
+      assert.equal(isBusinessDayClosed(today, 'BR-EOD-1'), false, 'Reopened day must no longer be sealed');
+      assert.equal(getActiveBusinessDate('BR-EOD-1'), today, 'Reopening today must revert activeBusinessDate back to today');
+      assert.ok(
+        getAuditLogs().some((a) => a.action === 'EOD_DAY_REOPENED' && a.details.includes('Correcting missed EcoCash batch reference')),
+        'Reopening a sealed day must record EOD_DAY_REOPENED in Audit_Log'
+      );
+    },
+  },
+  {
+    name: '16. Navigation Exit Standard — Route Registry, History Stack, ShopUseModal & Anti-Stranding Guardrails',
+    run: async () => {
+      const fs = await import('node:fs');
+      const path = await import('node:path');
+      const { ROUTE_REGISTRY } = await import('../src/navigation/routeRegistry');
+      const { LEGACY_RAW_OVERLAY_ALLOWLIST } = await import('../src/navigation/legacyModalAllowlist');
+      const { historyNavigationService } = await import('../src/services/historyNavigationService');
+
+      const rootDir = process.cwd();
+      const appSrc = fs.readFileSync(path.join(rootDir, 'src', 'App.tsx'), 'utf8');
+
+      // 16a. Every activeTab rendered in App.tsx MUST be registered in ROUTE_REGISTRY with valid parentTab
+      const tabMatches = Array.from(appSrc.matchAll(/activeTab\s*===\s*'([a-z0-9_]+)'/g)).map((m) => m[1]);
+      const uniqueTabs = Array.from(new Set(tabMatches));
+      assert.ok(uniqueTabs.length >= 30, 'Expected at least 30 activeTab routes in App.tsx');
+      for (const tab of uniqueTabs) {
+        const meta = (ROUTE_REGISTRY as Record<string, any>)[tab];
+        assert.ok(meta, `Route '${tab}' in App.tsx is missing from ROUTE_REGISTRY`);
+        assert.ok(typeof meta.title === 'string' && meta.title.trim().length > 0, `Route '${tab}' missing title`);
+        if (meta.parentTab !== null) {
+          assert.ok(
+            meta.parentTab in ROUTE_REGISTRY,
+            `Route '${tab}' declares invalid parentTab '${meta.parentTab}'`
+          );
+        }
+      }
+
+      // 16b. Zero direct setActiveTab() leaks in App.tsx JSX (only allowed inside centralized navigation/auth lifecycle)
+      const returnIdx = appSrc.indexOf('  return (\n    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-[#6A4DFF]');
+      assert.ok(returnIdx > 0, 'Could not locate main JSX return block in App.tsx');
+      const mainJsx = appSrc.slice(returnIdx);
+      const leakedSetActiveTabs = mainJsx.match(/setActiveTab\s*\(/g) || [];
+      assert.equal(
+        leakedSetActiveTabs.length,
+        0,
+        `Found ${leakedSetActiveTabs.length} direct setActiveTab() call(s) in App.tsx JSX; route via handleNavigateTab/handleGoBack/handleReturnToPrimary`
+      );
+
+      // 16c. All Phase 1–5 migrated modals & inline dialogs must use AppModal and have zero raw fixed inset-0 overlays
+      const migratedModals = [
+        // Phase 1
+        'src/components/pos/ShopUseModal.tsx',
+        // Phase 2
+        'src/components/pos/POSExpenseModal.tsx',
+        'src/components/pos/QuickAddProductModal.tsx',
+        'src/components/pos/EditReceiptModal.tsx',
+        'src/components/forms/Form2ExpenseModal.tsx',
+        'src/components/forms/OwnerDrawingModal.tsx',
+        'src/components/forms/WalletTransferModal.tsx',
+        'src/components/forms/CashLiftModal.tsx',
+        'src/components/common/ExchangeRatesModal.tsx',
+        'src/components/common/ReceiptModal.tsx',
+        'src/components/cashCustody/POSCashierFloatModal.tsx',
+        // Phase 3 — Inventory & Procurement
+        'src/components/inventory/PackagingRatioModal.tsx',
+        'src/components/inventory/ProductAddEditModal.tsx',
+        'src/components/inventory/ProductAuditTrailModal.tsx',
+        'src/components/inventory/PurchaseOrderEditorModal.tsx',
+        'src/components/inventory/PurchaseOrderPickerModal.tsx',
+        'src/components/inventory/ValuationAuditModal.tsx',
+        // Phase 3 — Stocktake
+        'src/components/stocktake/BlindRecountSheetModal.tsx',
+        'src/components/stocktake/BranchSegmentsModal.tsx',
+        'src/components/stocktake/JointRecountModal.tsx',
+        'src/components/stocktake/SegmentRecountModal.tsx',
+        'src/components/stocktake/StocktakeApprovalModal.tsx',
+        // Phase 3 — Shared Core Modals
+        'src/components/common/BluetoothPrinterModal.tsx',
+        'src/components/common/CustomerSearchModal.tsx',
+        'src/components/common/ManagerPinModal.tsx',
+        // Phase 4 — Remaining Standalone Modals
+        'src/components/pos/FractionalWeightModal.tsx',
+        'src/components/pos/ItemExchangeModal.tsx',
+        'src/components/common/DatabaseBackupModal.tsx',
+        'src/components/common/DatabaseRestoreModal.tsx',
+        'src/components/common/PackageLimitModal.tsx',
+        'src/components/common/ShareDeviceModal.tsx',
+        'src/components/customers/CustomerCreditModal.tsx',
+        'src/components/customers/CustomerRegistrationModal.tsx',
+        'src/components/suppliers/SupplierDetailsModal.tsx',
+        'src/components/suppliers/SupplierRegistrationModal.tsx',
+        'src/components/cashCustody/AccountStatementModal.tsx',
+        'src/components/cashCustody/CommercialBanksModal.tsx',
+        'src/components/forms/CashierShiftReportModal.tsx',
+        'src/components/forms/Form2ExpensesAuditModal.tsx',
+        'src/components/reports/ReportPermissionsModal.tsx',
+        'src/components/sheets/GoogleSheetsSyncModal.tsx',
+        'src/components/admin/MigrationWizardModal.tsx',
+        'src/components/admin/PermissionsMatrixModal.tsx',
+        'src/components/admin/SalespersonManagementModal.tsx',
+        'src/components/admin/TenantDiagnosticsModal.tsx',
+        'src/components/sync/LocalHubSettingsModal.tsx',
+        'src/components/sync/OfflineAirgapSyncModal.tsx',
+        'src/components/sync/P2PMeshSyncHub.tsx',
+        'src/components/sync/SyncDiagnosticsModal.tsx',
+        // Phase 5 — Inline Popups & Dialogs Across Full-Page Screens
+        'src/components/pwa/PWAInstallButton.tsx',
+        'src/components/auth/LoginScreen.tsx',
+        'src/components/auth/RegistrationScreen.tsx',
+        'src/pages/Settings/FixedCosts.tsx',
+        'src/components/forms/WhereIsMyMoneyView.tsx',
+        'src/components/forms/Form3CustomerChange.tsx',
+        'src/components/cashCustody/OwnerHqCommandCenter.tsx',
+        'src/components/cashCustody/AccountsClerkVoucherView.tsx',
+        'src/components/forms/Form2CashLog.tsx',
+        'src/components/forms/Form4Reconciliation.tsx',
+        'src/components/pos/POSItemsView.tsx',
+        'src/components/pos/POSOrdersHistory.tsx',
+        'src/components/pos/POSCounterView.tsx',
+        'src/components/pos/POSRegister.tsx',
+        'src/components/reports/CustomerChangeReport.tsx',
+        'src/components/reports/CustomerCreditReport.tsx',
+        'src/components/reports/UniversalReportBuilder.tsx',
+        'src/components/admin/BackendAdapterHub.tsx',
+        'src/components/admin/BranchSetupScreen.tsx',
+        'src/components/admin/PackageSetupView.tsx',
+        'src/components/admin/RoleConfigurationManager.tsx',
+        'src/components/admin/StaffAccessManagementScreen.tsx',
+        'src/components/migration/UniversalMigrationWizard.tsx',
+        'src/components/admin/SuperAdminDashboard.tsx',
+        'src/components/inventory/DirectGoodsReceivedView.tsx',
+        'src/components/inventory/GoodsReceivedView.tsx',
+        'src/components/inventory/InventoryMasterView.tsx',
+        'src/components/inventory/ProcurementReorderHub.tsx',
+        'src/components/inventory/ProcurementTripManifestView.tsx',
+        'src/components/inventory/PurchaseOrderRegistryView.tsx',
+        'src/components/inventory/StockMovementView.tsx',
+        'src/components/stocktake/CasualWorkersTab.tsx',
+        'src/components/stocktake/ConsolidatedVarianceView.tsx',
+        'src/components/stocktake/CustomerGoodsLeftBehindTab.tsx',
+        'src/components/stocktake/DoubleCountTerminal.tsx',
+        'src/components/stocktake/FastMovingChecklistTab.tsx',
+        'src/components/stocktake/LockdownEmergencySalesTab.tsx',
+        'src/components/stocktake/StocktakeHubScreen.tsx',
+        'src/components/stocktake/StocktakeSessionDetailScreen.tsx',
+        'src/components/layout/TopHeader.tsx',
+      ];
+      for (const relModalPath of migratedModals) {
+        const modalSrc = fs.readFileSync(path.join(rootDir, relModalPath), 'utf8');
+        assert.ok(modalSrc.includes('<AppModal'), `${relModalPath} must use standardized <AppModal>`);
+        assert.ok(!modalSrc.includes('fixed inset-0'), `${relModalPath} must not render raw fixed inset-0 overlays`);
+        assert.ok(
+          !LEGACY_RAW_OVERLAY_ALLOWLIST.includes(relModalPath),
+          `${relModalPath} is already migrated and must not remain in LEGACY_RAW_OVERLAY_ALLOWLIST`
+        );
+      }
+
+      // 16c-ii. POSRegister, CashBalancingModule & FunctionalHamburgerMenu must wire useModalBackHandler
+      const posRegSrc = fs.readFileSync(path.join(rootDir, 'src', 'components', 'pos', 'POSRegister.tsx'), 'utf8');
+      assert.ok(posRegSrc.includes('useModalBackHandler'), 'POSRegister must wire useModalBackHandler for internal views & modals');
+      const cashBalSrc = fs.readFileSync(path.join(rootDir, 'src', 'components', 'forms', 'CashBalancingModule.tsx'), 'utf8');
+      assert.ok(cashBalSrc.includes('useModalBackHandler'), 'CashBalancingModule must wire useModalBackHandler for internal sub-tabs');
+      const hamburgerSrc = fs.readFileSync(path.join(rootDir, 'src', 'components', 'layout', 'FunctionalHamburgerMenu.tsx'), 'utf8');
+      assert.ok(hamburgerSrc.includes('useModalBackHandler'), 'FunctionalHamburgerMenu must wire useModalBackHandler for Back/Escape close');
+
+      // 16d. Anti-regression modal guardrail: no NEW file outside AppModal.tsx + tracked legacy allowlist may use raw `fixed inset-0`
+      const allowedRawSet = new Set<string>([
+        'src/components/ui/AppModal.tsx',
+        ...LEGACY_RAW_OVERLAY_ALLOWLIST,
+      ]);
+      const scanDirs = ['src/components', 'src/pages', 'src/reports'];
+      const violations: string[] = [];
+      const walk = (dirRel: string) => {
+        const fullDir = path.join(rootDir, dirRel);
+        if (!fs.existsSync(fullDir)) return;
+        for (const entry of fs.readdirSync(fullDir, { withFileTypes: true })) {
+          const entryRel = path.posix.join(dirRel, entry.name);
+          if (entry.isDirectory()) {
+            walk(entryRel);
+          } else if (entry.name.endsWith('.tsx')) {
+            const content = fs.readFileSync(path.join(rootDir, entryRel), 'utf8');
+            if (content.includes('fixed inset-0') && !allowedRawSet.has(entryRel)) {
+              violations.push(entryRel);
+            }
+          }
+        }
+      };
+      for (const dir of scanDirs) walk(dir);
+      assert.deepEqual(
+        violations,
+        [],
+        `New raw 'fixed inset-0' overlay(s) detected outside <AppModal>: ${violations.join(', ')}. Use <AppModal> from src/components/ui/AppModal.tsx.`
+      );
+
+      // 16e. historyNavigationService runtime tests: LIFO modal stack, goBack stack + fallback, resetStack
+      const visited: string[] = [];
+      historyNavigationService.destroy();
+      historyNavigationService.init('dashboard', (t) => visited.push(t));
+      historyNavigationService.pushTab('reports');
+      historyNavigationService.pushTab('income_statement');
+      assert.equal(historyNavigationService.getPreviousTab(), 'reports');
+
+      let outerClosed = false;
+      let innerClosed = false;
+      historyNavigationService.registerModalHandler('outer_modal', () => {
+        outerClosed = true;
+        return true;
+      });
+      historyNavigationService.registerModalHandler('inner_modal', () => {
+        innerClosed = true;
+        return true;
+      });
+      assert.equal(historyNavigationService.getOpenModalCount(), 2);
+
+      // First goBack closes inner modal (LIFO) without leaving page
+      historyNavigationService.goBack('dashboard');
+      assert.equal(innerClosed, true);
+      assert.equal(outerClosed, false);
+      assert.equal(historyNavigationService.getOpenModalCount(), 1);
+      assert.equal(visited.length, 0);
+
+      // Second goBack closes outer modal
+      historyNavigationService.goBack('dashboard');
+      assert.equal(outerClosed, true);
+      assert.equal(historyNavigationService.getOpenModalCount(), 0);
+
+      // Third goBack pops income_statement -> reports
+      assert.equal(historyNavigationService.goBack('dashboard'), 'reports');
+      assert.equal(visited[visited.length - 1], 'reports');
+
+      // Fourth goBack pops reports -> dashboard
+      assert.equal(historyNavigationService.goBack('home'), 'dashboard');
+      assert.equal(visited[visited.length - 1], 'dashboard');
+
+      // At root (length 1), goBack uses deterministic fallbackTab
+      assert.equal(historyNavigationService.goBack('home'), 'home');
+      assert.equal(visited[visited.length - 1], 'home');
+
+      // resetStack clears history cleanly across logins
+      historyNavigationService.pushTab('inventory');
+      historyNavigationService.resetStack('pos');
+      assert.deepEqual(historyNavigationService.getTabStackSnapshot(), ['pos']);
+      assert.equal(historyNavigationService.getPreviousTab(), null);
+      historyNavigationService.destroy();
+    },
+  },
 ];
 
 async function main() {

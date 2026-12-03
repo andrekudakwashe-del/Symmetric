@@ -6732,6 +6732,22 @@ export const getTodayDateString = (): string => {
   return `${year}-${month}-${day}`;
 };
 
+/**
+ * Pure local calendar YYYY-MM-DD date arithmetic (zero UTC timezone drift).
+ */
+export const addDaysToDateString = (dateStr: string, days: number): string => {
+  const norm = toDateStringSafe(dateStr) || getTodayDateString();
+  const parts = norm.split('-').map((p) => parseInt(p, 10));
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) {
+    return getTodayDateString();
+  }
+  const dt = new Date(parts[0], parts[1] - 1, parts[2] + days);
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const d = String(dt.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
 export const getCashCountForStaffAndDate = (staffId: string, date: string): CashCountRecord | undefined => {
   const counts = getCashCounts().filter((c) => c.staffId === staffId && c.date === date);
   if (counts.length <= 1) return counts[0];
@@ -9232,6 +9248,24 @@ export const notifyElectronicSettlementChanged = (settlement: ElectronicSettleme
       fn(settlement);
     } catch (e) {
       console.error('electronicSettlementChangeListener error:', e);
+    }
+  });
+};
+
+export type BusinessDayClosureChangeListener = (closure: BusinessDayClosure) => void;
+const businessDayClosureChangeListeners: Set<BusinessDayClosureChangeListener> = new Set();
+export const onBusinessDayClosureChanged = (listener: BusinessDayClosureChangeListener) => {
+  businessDayClosureChangeListeners.add(listener);
+  return () => {
+    businessDayClosureChangeListeners.delete(listener);
+  };
+};
+export const notifyBusinessDayClosureChanged = (closure: BusinessDayClosure) => {
+  businessDayClosureChangeListeners.forEach((fn) => {
+    try {
+      fn(closure);
+    } catch (e) {
+      console.error('businessDayClosureChangeListener error:', e);
     }
   });
 };
@@ -28138,16 +28172,26 @@ export const saveCashGovernanceConfig = (config: Partial<CashGovernanceConfig>):
 
 export interface BusinessDayClosure {
   id: string; // e.g. EOD-20261031-BR001
-  date: string; // YYYY-MM-DD
+  zReportNumber?: string; // Sequential Z-Report number e.g. Z-0001
+  date: string; // YYYY-MM-DD (business trading date)
+  nextBusinessDate?: string; // YYYY-MM-DD (auto-rolled next business date)
   branchId: string;
+  branch_id?: string;
   branchName: string;
   companyId?: string;
+  company_id?: string;
   closedAt: string;
   closedBySupervisorId: string;
   closedBySupervisorName: string;
   closedByManagerId?: string;
   closedByManagerName?: string;
-  status: 'CLOSED';
+  status: 'CLOSED' | 'REOPENED';
+  reopenedAt?: string;
+  reopenedById?: string;
+  reopenedByName?: string;
+  reopenReason?: string;
+  preCloseOverrideReason?: string;
+  preCloseOverrideBy?: string;
   zReport: {
     grossSales: number;
     cashSales: number;
@@ -28181,6 +28225,8 @@ export interface BusinessDayClosure {
   notes?: string;
   backupFileName?: string;
   synced?: boolean;
+  updatedAt?: number;
+  lastUpdated?: string;
 }
 
 export interface ElectronicSettlementRecord {
@@ -28224,16 +28270,34 @@ export const getBusinessDayClosures = (branchId?: string): BusinessDayClosure[] 
   const currentBranch = branchId || getCurrentBranchId();
   const currentCompany = getCurrentCompanyId();
   if (!currentBranch || currentBranch === 'ALL') {
-    return all.filter((c) => isCompanyInTenantScope((c as any).company_id || c.companyId, currentCompany));
+    return all.filter((c) => isCompanyInTenantScope(c.company_id || c.companyId, currentCompany));
   }
   const branches = getBranches();
-  return all.filter((c) => isRecordInBranchScope(c.branchId, currentBranch, branches, currentCompany, c.companyId));
+  return all.filter((c) =>
+    isRecordInBranchScope(
+      c.branchId || c.branch_id,
+      currentBranch,
+      branches,
+      currentCompany,
+      c.companyId || c.company_id
+    )
+  );
 };
 
 export const getBusinessDayClosureByDate = (date: string, branchId?: string): BusinessDayClosure | null => {
+  const normTarget = toDateStringSafe(date);
+  if (!normTarget) return null;
   const all = getBusinessDayClosures(branchId);
-  const found = all.find((c) => c.date === date);
-  return found || null;
+  const matches = all.filter((c) => toDateStringSafe(c.date) === normTarget);
+  if (matches.length === 0) return null;
+  if (matches.length === 1) return matches[0];
+  // Prefer the most recently updated closure record (handles REOPENED / re-CLOSED LWW cleanly)
+  matches.sort((a, b) => {
+    const tsA = Number(a.updatedAt) || Date.parse(a.lastUpdated || a.reopenedAt || a.closedAt || '') || 0;
+    const tsB = Number(b.updatedAt) || Date.parse(b.lastUpdated || b.reopenedAt || b.closedAt || '') || 0;
+    return tsB - tsA;
+  });
+  return matches[0];
 };
 
 export const isBusinessDayClosed = (date: string, branchId?: string): boolean => {
@@ -28241,41 +28305,190 @@ export const isBusinessDayClosed = (date: string, branchId?: string): boolean =>
   return !!closure && closure.status === 'CLOSED';
 };
 
+export const getNextZReportNumber = (branchId?: string): string => {
+  const closures = getBusinessDayClosures(branchId);
+  let maxSeq = 0;
+  closures.forEach((c) => {
+    const m = String(c.zReportNumber || '').match(/(\d+)/);
+    if (m) {
+      const n = parseInt(m[1], 10);
+      if (Number.isFinite(n) && n > maxSeq) maxSeq = n;
+    }
+  });
+  const next = Math.max(maxSeq + 1, closures.length + 1);
+  return `Z-${String(next).padStart(4, '0')}`;
+};
+
+/**
+ * Option A Active Business Date Engine (Auto-Rollover):
+ * Starts at the local calendar date and automatically advances past any CLOSED business day
+ * so post-EOD receipts & Cash Balancing forms roll seamlessly onto the next business date
+ * without waiting for 12:00 AM.
+ */
+export const getActiveBusinessDate = (branchId?: string): string => {
+  const currentBranch = branchId || getCurrentBranchId();
+  const localToday = getTodayDateString();
+  let candidate = localToday;
+  for (let i = 0; i < 7; i++) {
+    if (isBusinessDayClosed(candidate, currentBranch)) {
+      candidate = addDaysToDateString(candidate, 1);
+    } else {
+      break;
+    }
+  }
+  return candidate;
+};
+
 export const saveBusinessDayClosure = (
   closureData: BusinessDayClosure,
   options?: { fromSync?: boolean }
 ): { success: boolean; message: string; closure: BusinessDayClosure } => {
   const all = getRawStoredBusinessDayClosures();
-  const existingIdx = all.findIndex((c) => c.id === closureData.id || (c.date === closureData.date && c.branchId === closureData.branchId));
+  const normDate = toDateStringSafe(closureData.date) || getTodayDateString();
+  const resolvedBranch = closureData.branchId || closureData.branch_id || getCurrentBranchId() || 'BR-MAIN';
+  const resolvedCompany = closureData.companyId || closureData.company_id || getCurrentCompanyId() || 'COMP-001';
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+
+  const existingIdx = all.findIndex((c) => {
+    if (c.id === closureData.id) return true;
+    const sameDate = toDateStringSafe(c.date) === normDate;
+    if (!sameDate) return false;
+    const cBranch = String(c.branchId || c.branch_id || '').trim().toUpperCase();
+    return cBranch === String(resolvedBranch).trim().toUpperCase();
+  });
+
+  const existingRecord = existingIdx >= 0 ? all[existingIdx] : null;
+  const resolvedZNum =
+    closureData.zReportNumber ||
+    existingRecord?.zReportNumber ||
+    getNextZReportNumber(resolvedBranch);
+
+  const normalizedClosure: BusinessDayClosure = {
+    ...closureData,
+    id: closureData.id || `EOD-${normDate.replace(/-/g, '')}-${resolvedBranch}`,
+    zReportNumber: resolvedZNum,
+    date: normDate,
+    nextBusinessDate: closureData.nextBusinessDate || addDaysToDateString(normDate, 1),
+    branchId: resolvedBranch,
+    branch_id: resolvedBranch,
+    companyId: resolvedCompany,
+    company_id: resolvedCompany,
+    status: closureData.status === 'REOPENED' ? 'REOPENED' : 'CLOSED',
+    updatedAt: options?.fromSync ? (Number(closureData.updatedAt) || nowMs) : nowMs,
+    lastUpdated: options?.fromSync ? (closureData.lastUpdated || nowIso) : nowIso,
+  };
+
+  // When ingesting from sync/mesh, respect LWW updatedAt so stale CLOSED/REOPENED packets never overwrite newer state
+  if (options?.fromSync && existingRecord) {
+    const existingTs = Number(existingRecord.updatedAt) || Date.parse(existingRecord.lastUpdated || existingRecord.closedAt || '') || 0;
+    const incomingTs = Number(normalizedClosure.updatedAt) || 0;
+    if (existingTs > incomingTs && incomingTs > 0) {
+      return {
+        success: true,
+        message: `Kept newer local closure state for ${normDate}.`,
+        closure: existingRecord,
+      };
+    }
+  }
+
   let updated: BusinessDayClosure[];
   if (existingIdx >= 0) {
     updated = [...all];
-    updated[existingIdx] = closureData;
+    updated[existingIdx] = normalizedClosure;
   } else {
-    updated = [closureData, ...all];
+    updated = [normalizedClosure, ...all];
   }
   setStored(STORAGE_KEYS.BUSINESS_DAY_CLOSURES, updated);
 
   if (!options?.fromSync) {
     try {
-      enqueueSync('BusinessDayClosures' as any, existingIdx >= 0 ? 'UPDATE' : 'INSERT', closureData);
+      enqueueSync('BusinessDayClosures' as any, existingIdx >= 0 ? 'UPDATE' : 'INSERT', normalizedClosure);
     } catch (e) {
       console.warn('[saveBusinessDayClosure] enqueueSync error:', e);
+    }
+    try {
+      notifyBusinessDayClosureChanged(normalizedClosure);
+    } catch (e) {
+      console.warn('[saveBusinessDayClosure] notifyBusinessDayClosureChanged error:', e);
     }
   }
 
   notifyListeners();
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('saimetric_closures_updated'));
-    window.dispatchEvent(new CustomEvent('saimetric_closures_updated', { detail: closureData }));
-    window.dispatchEvent(new CustomEvent('saimetric_eod_completed', { detail: closureData }));
-    window.dispatchEvent(new CustomEvent('saimetric_business_day_updated', { detail: closureData }));
+    window.dispatchEvent(new CustomEvent('saimetric_closures_updated', { detail: normalizedClosure }));
+    if (normalizedClosure.status === 'CLOSED') {
+      window.dispatchEvent(new CustomEvent('saimetric_eod_completed', { detail: normalizedClosure }));
+    }
+    window.dispatchEvent(new CustomEvent('saimetric_business_day_updated', { detail: normalizedClosure }));
   }
   return {
     success: true,
-    message: `End of Day for ${closureData.date} successfully closed and archived!`,
-    closure: closureData,
+    message:
+      normalizedClosure.status === 'REOPENED'
+        ? `Business day ${normDate} reopened for Owner adjustment.`
+        : `End of Day for ${normDate} (${resolvedZNum}) closed. Active trading date rolled to ${normalizedClosure.nextBusinessDate}.`,
+    closure: normalizedClosure,
   };
+};
+
+/**
+ * Owner-only audited emergency Reopen of a sealed Business Day closure.
+ * Requires Owner/Admin role, real verified staff PIN (no hardcoded fallback), and a mandatory reason.
+ */
+export const reopenBusinessDayClosure = (
+  date: string,
+  ownerUser: Salesperson,
+  enteredPin: string,
+  reason: string,
+  branchId?: string
+): { success: boolean; message: string; closure?: BusinessDayClosure } => {
+  const roleUp = String(ownerUser?.role || '').trim().toUpperCase();
+  const isOwnerRole =
+    roleUp === 'OWNER' ||
+    roleUp === 'ADMIN' ||
+    roleUp === 'SUPER_ADMIN' ||
+    ownerUser?.email?.toLowerCase() === 'andrekudakwashe@gmail.com';
+  if (!isOwnerRole) {
+    return { success: false, message: 'Only a Business Owner or Admin can reopen a sealed EOD business day.' };
+  }
+
+  const trimmedPin = String(enteredPin || '').trim();
+  if (!trimmedPin || !verifySalespersonPin(ownerUser, trimmedPin)) {
+    return { success: false, message: 'Invalid Owner PIN. Enter your actual staff PIN to reopen a sealed business day.' };
+  }
+
+  const trimmedReason = String(reason || '').trim();
+  if (trimmedReason.length < 5) {
+    return { success: false, message: 'Please provide an audit reason (at least 5 characters) for reopening this business day.' };
+  }
+
+  const resolvedBranch = branchId || getCurrentBranchId() || ownerUser.branchId || ownerUser.branch_id || 'BR-MAIN';
+  const existing = getBusinessDayClosureByDate(date, resolvedBranch);
+  if (!existing || existing.status !== 'CLOSED') {
+    return { success: false, message: `Business day ${date} is not currently sealed.` };
+  }
+
+  const reopenedRecord: BusinessDayClosure = {
+    ...existing,
+    status: 'REOPENED',
+    reopenedAt: new Date().toISOString(),
+    reopenedById: ownerUser.id,
+    reopenedByName: ownerUser.name,
+    reopenReason: trimmedReason,
+    synced: false,
+  };
+
+  const res = saveBusinessDayClosure(reopenedRecord);
+  addAuditLog({
+    userId: ownerUser.id,
+    userName: ownerUser.name,
+    action: 'EOD_DAY_REOPENED',
+    details: `Owner ${ownerUser.name} reopened sealed business day ${existing.date} (${existing.zReportNumber || existing.id}) on branch ${resolvedBranch}. Reason: ${trimmedReason}`,
+    timestamp: new Date().toISOString(),
+  });
+  return res;
 };
 
 export const getRawStoredElectronicSettlements = (): ElectronicSettlementRecord[] => {
@@ -28445,19 +28658,29 @@ export const getPendingSupervisorApprovals = (
 };
 
 /**
- * Day-Lock check: Checks if any previous trading day with recorded sales has not been closed via EOD
+ * Day-Lock check: Checks if any previous trading day (< activeBusinessDate) with active recorded sales
+ * has not been closed via EOD. Uses local activeBusinessDate (never UTC) and normalizes all sale dates
+ * via toDateStringSafe so ISO timestamps or branch aliases never trigger false Day-Lock loops.
  */
 export const checkPreviousBusinessDayStatus = (
   branchId?: string,
-  todayDateStr?: string
-): { requiresEod: boolean; unclosedDate?: string; message?: string } => {
+  activeDateStr?: string
+): { requiresEod: boolean; unclosedDate?: string; activeBusinessDate: string; message?: string } => {
   const currentBranch = branchId || getCurrentBranchId();
-  const today = todayDateStr || new Date().toISOString().split('T')[0];
+  const effectiveActiveDate = toDateStringSafe(activeDateStr) || getActiveBusinessDate(currentBranch);
 
-  // Get all unique dates from recorded sales
+  // Get all unique normalized YYYY-MM-DD dates from non-voided recorded sales prior to effectiveActiveDate
   const allSales = getAllSales(currentBranch);
   const distinctDates = Array.from(
-    new Set(allSales.map((s) => s.date).filter((d): d is string => Boolean(d) && d < today))
+    new Set(
+      allSales
+        .filter((s) => {
+          const st = String((s as any)?.status || '').trim().toLowerCase();
+          return st !== 'voided' && st !== 'cancelled' && st !== 'deleted';
+        })
+        .map((s) => toDateStringSafe(s.date || s.timestamp))
+        .filter((d): d is string => Boolean(d) && /^\d{4}-\d{2}-\d{2}$/.test(d) && d < effectiveActiveDate)
+    )
   ).sort();
 
   for (const prevDate of distinctDates) {
@@ -28465,12 +28688,13 @@ export const checkPreviousBusinessDayStatus = (
       return {
         requiresEod: true,
         unclosedDate: prevDate,
+        activeBusinessDate: effectiveActiveDate,
         message: `Previous business day (${prevDate}) has not been closed with End of Day. POS trading is restricted until ${prevDate} is finalized in Form 4.`,
       };
     }
   }
 
-  return { requiresEod: false };
+  return { requiresEod: false, activeBusinessDate: effectiveActiveDate };
 };
 
 // ============================================================================

@@ -27,6 +27,7 @@ import {
   getZoneAssignments,
 } from '../../db/roomDatabase';
 import { meshSyncService } from '../../services/meshSyncService';
+import { AppModal } from '../ui/AppModal';
 
 interface JointRecountModalProps {
   session: StocktakeSession;
@@ -508,34 +509,102 @@ export const JointRecountModal: React.FC<JointRecountModalProps> = ({
     }
   };
 
+  const handleSafeClose = () => {
+    if (!isComparisonFinalized) persistDraft(discrepancyLines);
+    onClose();
+  };
+
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
-      <div className="bg-slate-900 border border-slate-700/80 rounded-3xl w-full max-w-4xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden animate-fadeIn">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-amber-950 via-slate-900 to-slate-900 p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
-              <RotateCcw className="w-5 h-5 animate-spin-slow" />
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <h2 className="text-base font-black text-white">Joint Shelf Recount & Dual-Signature</h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono">
-                  {discrepancyLines.length} Discrepancies
-                </span>
-              </div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Zone: <strong className="text-white">{segment.name}</strong> • Walk to shelf together and re-verify
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <AppModal
+      isOpen={true}
+      onClose={handleSafeClose}
+      modalId="joint_recount_modal"
+      maxWidthClass="max-w-4xl"
+      title="Joint Shelf Recount & Dual-Signature"
+      headerMeta={`${discrepancyLines.length} Discrepancies • Zone: ${segment.name}`}
+      subtitle="Walk to shelf together and re-verify"
+      headerIcon={
+        <div className="w-9 h-9 rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
+          <RotateCcw className="w-5 h-5 animate-spin-slow" />
         </div>
+      }
+      headerClassName="bg-gradient-to-r from-amber-950 via-slate-900 to-slate-900 border-slate-800 text-white"
+      panelClassName="border-slate-700/80"
+      bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-slate-400">
+            {isComparisonFinalized ? (
+              <span className="text-amber-400 font-bold flex items-center gap-1">
+                <Lock className="w-4 h-4" /> Locked: Joint Recount finalized
+              </span>
+            ) : signedByA && signedByB ? (
+              <span className="text-emerald-400 font-bold flex items-center gap-1">
+                <CheckCircle className="w-4 h-4" /> Ready to finalize: both counters have signed
+              </span>
+            ) : (
+              <span>Anti-Fraud Protocol: Requires Dual-Signature from both counters</span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleSafeClose}
+              className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-300 bg-slate-900 border border-slate-700 hover:text-white transition"
+            >
+              Pause & Exit (Draft Saved)
+            </button>
+
+            {actingSlot !== 'BOTH' && !isComparisonFinalized && (
+              <button
+                type="button"
+                onClick={handleDualSignBoth}
+                className="px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 flex items-center space-x-1.5 transition active:scale-95"
+                title="Both teams standing together with this one device agree on these numbers"
+              >
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <span>Dual-Sign & Lock (Both Agree)</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={isComparisonFinalized}
+              onClick={handleProposeOrSign}
+              className={`px-5 py-2.5 rounded-xl text-xs font-black flex items-center space-x-2 shadow-lg transition active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed ${
+                actingSlot === 'BOTH'
+                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-900/30'
+                  : actingSlot === 'A'
+                  ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-blue-900/30'
+                  : 'bg-purple-600 hover:bg-purple-500 text-white shadow-purple-900/30'
+              }`}
+            >
+              {isComparisonFinalized ? (
+                <Lock className="w-4 h-4" />
+              ) : actingSlot === 'BOTH' ? (
+                <ShieldCheck className="w-4 h-4" />
+              ) : (
+                <Send className="w-4 h-4" />
+              )}
+              <span>
+                {isComparisonFinalized
+                  ? 'Comparison Finalized & Locked'
+                  : actingSlot === 'BOTH'
+                  ? 'Dual-Sign & Finalize (Both Agree)'
+                  : actingSlot === 'A'
+                  ? signedByB
+                    ? 'Confirm & Finalize as Team A'
+                    : 'Sign & Submit as Team A'
+                  : signedByA
+                  ? 'Confirm & Finalize as Team B'
+                  : 'Sign & Submit as Team B'}
+              </span>
+            </button>
+          </div>
+        </div>
+      }
+    >
 
         {/* Counter Slot Selector & Draft Status */}
         <div className="bg-slate-950 px-4 sm:px-6 py-2.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
@@ -781,82 +850,6 @@ export const JointRecountModal: React.FC<JointRecountModalProps> = ({
           )}
         </div>
 
-        {/* Footer */}
-        <div className="bg-slate-950 p-4 sm:p-5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs text-slate-400">
-            {isComparisonFinalized ? (
-              <span className="text-amber-400 font-bold flex items-center gap-1">
-                <Lock className="w-4 h-4" /> Locked: Joint Recount finalized
-              </span>
-            ) : signedByA && signedByB ? (
-              <span className="text-emerald-400 font-bold flex items-center gap-1">
-                <CheckCircle className="w-4 h-4" /> Ready to finalize: both counters have signed
-              </span>
-            ) : (
-              <span>Anti-Fraud Protocol: Requires Dual-Signature from both counters</span>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (!isComparisonFinalized) persistDraft(discrepancyLines);
-                onClose();
-              }}
-              className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-300 bg-slate-900 border border-slate-700 hover:text-white transition"
-            >
-              Pause & Exit (Draft Saved)
-            </button>
-
-            {actingSlot !== 'BOTH' && !isComparisonFinalized && (
-              <button
-                type="button"
-                onClick={handleDualSignBoth}
-                className="px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 flex items-center space-x-1.5 transition active:scale-95"
-                title="Both teams standing together with this one device agree on these numbers"
-              >
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span>Dual-Sign & Lock (Both Agree)</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              disabled={isComparisonFinalized}
-              onClick={handleProposeOrSign}
-              className={`px-5 py-2.5 rounded-xl text-xs font-black flex items-center space-x-2 shadow-lg transition active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed ${
-                actingSlot === 'BOTH'
-                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-900/30'
-                  : actingSlot === 'A'
-                  ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-blue-900/30'
-                  : 'bg-purple-600 hover:bg-purple-500 text-white shadow-purple-900/30'
-              }`}
-            >
-              {isComparisonFinalized ? (
-                <Lock className="w-4 h-4" />
-              ) : actingSlot === 'BOTH' ? (
-                <ShieldCheck className="w-4 h-4" />
-              ) : (
-                <Send className="w-4 h-4" />
-              )}
-              <span>
-                {isComparisonFinalized
-                  ? 'Comparison Finalized & Locked'
-                  : actingSlot === 'BOTH'
-                  ? 'Dual-Sign & Finalize (Both Agree)'
-                  : actingSlot === 'A'
-                  ? signedByB
-                    ? 'Confirm & Finalize as Team A'
-                    : 'Sign & Submit as Team A'
-                  : signedByA
-                  ? 'Confirm & Finalize as Team B'
-                  : 'Sign & Submit as Team B'}
-              </span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    </AppModal>
   );
 };

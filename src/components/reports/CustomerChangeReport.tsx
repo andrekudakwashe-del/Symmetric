@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import { CustomerAutocompleteInput } from '../common/CustomerAutocompleteInput';
 import { CustomerRegistrationModal } from '../customers/CustomerRegistrationModal';
+import { AppModal } from '../ui/AppModal';
 
 interface CustomerChangeReportProps {
   currentUser?: Salesperson | null;
@@ -865,189 +866,186 @@ export const CustomerChangeReport: React.FC<CustomerChangeReportProps> = ({
       </div>
 
       {/* 4. Settle / Pay Out Modal */}
-      {payoutModalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-purple-500/40 rounded-3xl p-5 sm:p-6 w-full max-w-md shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-9 h-9 rounded-xl bg-purple-600/30 border border-purple-500/40 flex items-center justify-center text-purple-300">
-                  <Coins className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-white text-base">Pay Out Customer Change</h3>
-                  <p className="text-xs text-slate-400">Records an OUT transaction in Form 3</p>
-                </div>
+      <AppModal
+        isOpen={!!payoutModalItem}
+        onClose={() => {
+          if (!isSubmittingPayout) setPayoutModalItem(null);
+        }}
+        title="Pay Out Customer Change"
+        subtitle="Records an OUT transaction in Form 3"
+        headerIcon={
+          <div className="w-9 h-9 rounded-xl bg-purple-600/30 border border-purple-500/40 flex items-center justify-center text-purple-300">
+            <Coins className="w-5 h-5" />
+          </div>
+        }
+        maxWidthClass="max-w-md"
+        panelClassName="border-purple-500/40"
+        closeOnBackdrop={!isSubmittingPayout}
+        modalId="customer_change_payout_modal"
+      >
+        {payoutModalItem && (
+          <form onSubmit={handleConfirmPayout} className="space-y-4">
+            <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5">
+              <div className="text-xs text-slate-400 font-medium">Customer:</div>
+              <div className="text-sm font-bold text-white flex items-center justify-between gap-2">
+                <span className="truncate">{payoutModalItem.customerName}</span>
+                <span
+                  title={payoutModalItem.customerId}
+                  className="font-mono-num text-xs bg-purple-950 text-purple-300 px-2 py-0.5 rounded font-bold shrink-0"
+                >
+                  {formatDisplayId(payoutModalItem.customerId, 'customer')}
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setPayoutModalItem(null)}
-                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleConfirmPayout} className="space-y-4">
-              <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5">
-                <div className="text-xs text-slate-400 font-medium">Customer:</div>
-                <div className="text-sm font-bold text-white flex items-center justify-between gap-2">
-                  <span className="truncate">{payoutModalItem.customerName}</span>
-                  <span
-                    title={payoutModalItem.customerId}
-                    className="font-mono-num text-xs bg-purple-950 text-purple-300 px-2 py-0.5 rounded font-bold shrink-0"
-                  >
-                    {formatDisplayId(payoutModalItem.customerId, 'customer')}
-                  </span>
-                </div>
-                <div className="text-xs text-slate-400 pt-1 flex items-center justify-between">
-                  <span>Current Change Owed:</span>
-                  <strong className="text-purple-300 font-mono-num text-sm">
-                    ${payoutModalItem.netChangeOwed.toFixed(2)}
-                  </strong>
-                </div>
-                {payoutModalItem.daysSinceFirstIn > 0 && (
-                  <div className="text-[11px] text-amber-400 flex items-center space-x-1 pt-0.5">
-                    <Clock className="w-3 h-3" />
-                    <span>Change held for {payoutModalItem.daysSinceFirstIn} days (since {payoutModalItem.firstInDate})</span>
-                  </div>
-                )}
+              <div className="text-xs text-slate-400 pt-1 flex items-center justify-between">
+                <span>Current Change Owed:</span>
+                <strong className="text-purple-300 font-mono-num text-sm">
+                  ${payoutModalItem.netChangeOwed.toFixed(2)}
+                </strong>
               </div>
-
-              {/* Amount input */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-300">
-                  Payout Amount ($ USD) <span className="text-rose-400">*</span>
-                </label>
-                <div className="relative flex items-center">
-                  <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none select-none text-slate-400 font-bold text-base">
-                    $
-                  </span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    max={payoutModalItem.netChangeOwed * 2}
-                    value={payoutAmount}
-                    onChange={(e) => setPayoutAmount(e.target.value)}
-                    required
-                    className="w-full pl-8 pr-4 py-2.5 rounded-2xl bg-slate-950 border border-slate-700 focus:border-[#6A4DFF] text-base font-mono-num font-bold text-white placeholder-slate-600 outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Cashier / Till Drawer & Payout Date */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-slate-300">
-                    Cashier / Till Drawer <span className="text-rose-400">*</span>
-                  </label>
-                  <select
-                    value={payoutStaffId}
-                    onChange={(e) => setPayoutStaffId(e.target.value)}
-                    required
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-[#6A4DFF] outline-none"
-                  >
-                    {salespeople.length === 0 ? (
-                      <option value={currentUser?.id || '001'}>
-                        {currentUser?.name || 'Cashier'} (#{currentUser?.id || '001'})
-                      </option>
-                    ) : (
-                      salespeople.map((sp) => (
-                        <option key={sp.id} value={sp.id}>
-                          {sp.name} (#{sp.id}) — {sp.role}
-                        </option>
-                      ))
-                    )}
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-slate-300">
-                    Payout Date <span className="text-rose-400">*</span>
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={payoutDate}
-                    onChange={(e) => setPayoutDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-[#6A4DFF] outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Notes */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-300">
-                  Notes / Receipt Reference (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={payoutNotes}
-                  onChange={(e) => setPayoutNotes(e.target.value)}
-                  placeholder="e.g. Handed $20 cash change to customer"
-                  className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 outline-none"
-                />
-              </div>
-
-              {payoutFormError && (
-                <div className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200 flex items-center space-x-2">
-                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-                  <span>{payoutFormError}</span>
+              {payoutModalItem.daysSinceFirstIn > 0 && (
+                <div className="text-[11px] text-amber-400 flex items-center space-x-1 pt-0.5">
+                  <Clock className="w-3 h-3" />
+                  <span>Change held for {payoutModalItem.daysSinceFirstIn} days (since {payoutModalItem.firstInDate})</span>
                 </div>
               )}
-
-              <div className="flex items-center space-x-3 pt-2">
-                <button
-                  type="button"
-                  disabled={isSubmittingPayout}
-                  onClick={() => setPayoutModalItem(null)}
-                  className="w-1/2 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-300 font-bold text-xs"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingPayout}
-                  className="w-1/2 py-2.5 rounded-xl bg-gradient-to-r from-[#6A4DFF] to-purple-600 hover:brightness-110 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-xs shadow-lg flex items-center justify-center space-x-1.5"
-                >
-                  <Check className="w-4 h-4" />
-                  <span>{isSubmittingPayout ? 'Saving...' : 'Confirm Payout'}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* 5. Detailed Customer History Ledger Modal */}
-      {selectedItemForHistory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 w-full max-w-2xl max-h-[85vh] overflow-y-auto shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-bold text-white text-base">
-                    Change Ledger: {selectedItemForHistory.customerName}
-                  </h3>
-                  <span
-                    title={selectedItemForHistory.customerId}
-                    className="font-mono-num text-xs bg-purple-950 text-purple-300 px-2 py-0.5 rounded font-bold shrink-0"
-                  >
-                    {formatDisplayId(selectedItemForHistory.customerId, 'customer')}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Complete historical record of all IN and OUT change entries from Form 3
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedItemForHistory(null)}
-                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400"
-              >
-                <X className="w-4 h-4" />
-              </button>
             </div>
 
+            {/* Amount input */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-300">
+                Payout Amount ($ USD) <span className="text-rose-400">*</span>
+              </label>
+              <div className="relative flex items-center">
+                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none select-none text-slate-400 font-bold text-base">
+                  $
+                </span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  max={payoutModalItem.netChangeOwed * 2}
+                  value={payoutAmount}
+                  onChange={(e) => setPayoutAmount(e.target.value)}
+                  required
+                  className="w-full pl-8 pr-4 py-2.5 rounded-2xl bg-slate-950 border border-slate-700 focus:border-[#6A4DFF] text-base font-mono-num font-bold text-white placeholder-slate-600 outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Cashier / Till Drawer & Payout Date */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="block text-[11px] font-bold text-slate-300">
+                  Cashier / Till Drawer <span className="text-rose-400">*</span>
+                </label>
+                <select
+                  value={payoutStaffId}
+                  onChange={(e) => setPayoutStaffId(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-[#6A4DFF] outline-none"
+                >
+                  {salespeople.length === 0 ? (
+                    <option value={currentUser?.id || '001'}>
+                      {currentUser?.name || 'Cashier'} (#{currentUser?.id || '001'})
+                    </option>
+                  ) : (
+                    salespeople.map((sp) => (
+                      <option key={sp.id} value={sp.id}>
+                        {sp.name} (#{sp.id}) — {sp.role}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="block text-[11px] font-bold text-slate-300">
+                  Payout Date <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={payoutDate}
+                  onChange={(e) => setPayoutDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-[#6A4DFF] outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Notes */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-300">
+                Notes / Receipt Reference (Optional)
+              </label>
+              <input
+                type="text"
+                value={payoutNotes}
+                onChange={(e) => setPayoutNotes(e.target.value)}
+                placeholder="e.g. Handed $20 cash change to customer"
+                className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 outline-none"
+              />
+            </div>
+
+            {payoutFormError && (
+              <div className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200 flex items-center space-x-2">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>{payoutFormError}</span>
+              </div>
+            )}
+
+            <div className="flex items-center space-x-3 pt-2">
+              <button
+                type="button"
+                disabled={isSubmittingPayout}
+                onClick={() => setPayoutModalItem(null)}
+                className="w-1/2 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-300 font-bold text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmittingPayout}
+                className="w-1/2 py-2.5 rounded-xl bg-gradient-to-r from-[#6A4DFF] to-purple-600 hover:brightness-110 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-xs shadow-lg flex items-center justify-center space-x-1.5"
+              >
+                <Check className="w-4 h-4" />
+                <span>{isSubmittingPayout ? 'Saving...' : 'Confirm Payout'}</span>
+              </button>
+            </div>
+          </form>
+        )}
+      </AppModal>
+
+      {/* 5. Detailed Customer History Ledger Modal */}
+      <AppModal
+        isOpen={!!selectedItemForHistory}
+        onClose={() => setSelectedItemForHistory(null)}
+        title={selectedItemForHistory ? `Change Ledger: ${selectedItemForHistory.customerName}` : 'Change Ledger'}
+        subtitle="Complete historical record of all IN and OUT change entries from Form 3"
+        headerMeta={
+          selectedItemForHistory ? (
+            <span
+              title={selectedItemForHistory.customerId}
+              className="font-mono-num text-xs bg-purple-950 text-purple-300 px-2 py-0.5 rounded font-bold shrink-0"
+            >
+              {formatDisplayId(selectedItemForHistory.customerId, 'customer')}
+            </span>
+          ) : undefined
+        }
+        maxWidthClass="max-w-2xl"
+        modalId="customer_change_history_modal"
+        footer={
+          <div className="flex justify-end w-full">
+            <button
+              type="button"
+              onClick={() => setSelectedItemForHistory(null)}
+              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold"
+            >
+              Close Ledger
+            </button>
+          </div>
+        }
+      >
+        {selectedItemForHistory && (
+          <div className="space-y-4">
             {/* Summary card */}
             <div className="grid grid-cols-3 gap-3 p-3.5 rounded-2xl bg-slate-950 border border-slate-800 text-center">
               <div>
@@ -1122,46 +1120,28 @@ export const CustomerChangeReport: React.FC<CustomerChangeReportProps> = ({
                 </table>
               </div>
             </div>
-
-            <div className="flex justify-end pt-2">
-              <button
-                type="button"
-                onClick={() => setSelectedItemForHistory(null)}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold"
-              >
-                Close Ledger
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </AppModal>
 
       {/* MANUAL CHANGE BOOKING MODAL (Real-world note rejection / small change shortage) */}
-      {showManualModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-purple-500/40 rounded-3xl p-5 sm:p-6 max-w-lg w-full shadow-2xl text-white space-y-4 max-h-[92vh] overflow-y-auto">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-2xl bg-purple-500/20 text-purple-400 border border-purple-500/30 flex items-center justify-center shrink-0">
-                  <Coins className="w-5 h-5 text-amber-300" />
-                </div>
-                <div>
-                  <h3 className="text-base font-black text-white">Book Cash in Change</h3>
-                  <p className="text-xs text-slate-400">
-                    Record change owed when customer rejects note or small denominations are unavailable
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowManualModal(false)}
-                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
+      <AppModal
+        isOpen={showManualModal}
+        onClose={() => {
+          if (!isSubmittingManual) setShowManualModal(false);
+        }}
+        title="Book Cash in Change"
+        subtitle="Record change owed when customer rejects note or small denominations are unavailable"
+        headerIcon={
+          <div className="w-10 h-10 rounded-2xl bg-purple-500/20 text-purple-400 border border-purple-500/30 flex items-center justify-center shrink-0">
+            <Coins className="w-5 h-5 text-amber-300" />
+          </div>
+        }
+        maxWidthClass="max-w-lg"
+        panelClassName="border-purple-500/40"
+        closeOnBackdrop={!isSubmittingManual}
+        modalId="customer_change_manual_booking"
+      >
             <form onSubmit={handleConfirmManualChange} className="space-y-4">
               {/* Searchable Customer Selection & Unified Registration */}
               <div className="space-y-2">
@@ -1433,9 +1413,7 @@ export const CustomerChangeReport: React.FC<CustomerChangeReportProps> = ({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </AppModal>
 
       {/* Unified Customer Registration Modal (identical to POS Register & Customer Module) */}
       <CustomerRegistrationModal

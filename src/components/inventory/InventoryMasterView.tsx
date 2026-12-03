@@ -36,6 +36,7 @@ import { useScrollDirection } from '../../hooks/useScrollDirection';
 import { ProductAddEditModal } from './ProductAddEditModal';
 import { ProductAuditTrailModal } from './ProductAuditTrailModal';
 import { ValuationAuditModal } from './ValuationAuditModal';
+import { AppModal } from '../ui/AppModal';
 import { VirtualList, useVirtualTableSlice } from '../common/VirtualWindow';
 import {
   downloadInventoryCsv,
@@ -287,6 +288,25 @@ export const InventoryMasterView: React.FC<InventoryMasterViewProps> = ({
 
   const inventoryFileInputRef = useRef<HTMLInputElement>(null);
   const [showExportMenu, setShowExportMenu] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showExportMenu) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setShowExportMenu(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowExportMenu(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showExportMenu]);
 
   const handleQuickImportInventory = (file: File) => {
     const reader = new FileReader();
@@ -893,7 +913,7 @@ export const InventoryMasterView: React.FC<InventoryMasterViewProps> = ({
               <span>{isSyncingMesh ? 'Syncing...' : 'Sync Catalog'}</span>
             </button>
 
-            <div className="relative">
+            <div ref={exportMenuRef} className="relative">
               <button
                 type="button"
                 id="btn-export-inventory-csv"
@@ -906,53 +926,47 @@ export const InventoryMasterView: React.FC<InventoryMasterViewProps> = ({
               </button>
 
               {showExportMenu && (
-                <>
-                  <div
-                    className="fixed inset-0 z-30"
-                    onClick={() => setShowExportMenu(false)}
-                  />
-                  <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 z-40 p-2 space-y-1 text-left animate-in fade-in zoom-in-95 duration-100">
-                    <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100">
-                      Choose Export Format
-                    </div>
-                    
-                    <button
-                      type="button"
-                      onClick={() => {
-                        downloadInventoryExpandedCsv(filteredItems.length > 0 ? filteredItems : items);
-                        showToast('success', 'Complete Inventory CSV (with variants) downloaded.');
-                        setShowExportMenu(false);
-                      }}
-                      className="w-full px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 rounded-xl flex items-start gap-2.5 transition text-left cursor-pointer"
-                    >
-                      <Download className="w-4 h-4 text-indigo-600 mt-0.5 shrink-0" />
-                      <div>
-                        <div className="font-bold text-slate-900">Export Inventory CSV</div>
-                        <div className="text-[10px] text-slate-500 font-normal">
-                          Complete CSV export including case ratios, variant barcodes, and prepack units.
-                        </div>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        downloadInventoryJson(filteredItems.length > 0 ? filteredItems : items);
-                        showToast('success', 'Full Inventory JSON backup downloaded.');
-                        setShowExportMenu(false);
-                      }}
-                      className="w-full px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-xl flex items-start gap-2.5 transition text-left"
-                    >
-                      <FileSpreadsheet className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
-                      <div>
-                        <div className="font-bold text-slate-900">Complete JSON Backup</div>
-                        <div className="text-[10px] text-slate-500 font-normal">
-                          Full hierarchical data dump with nested variants and branch overrides.
-                        </div>
-                      </div>
-                    </button>
+                <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 z-40 p-2 space-y-1 text-left animate-in fade-in zoom-in-95 duration-100">
+                  <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                    Choose Export Format
                   </div>
-                </>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      downloadInventoryExpandedCsv(filteredItems.length > 0 ? filteredItems : items);
+                      showToast('success', 'Complete Inventory CSV (with variants) downloaded.');
+                      setShowExportMenu(false);
+                    }}
+                    className="w-full px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 rounded-xl flex items-start gap-2.5 transition text-left cursor-pointer"
+                  >
+                    <Download className="w-4 h-4 text-indigo-600 mt-0.5 shrink-0" />
+                    <div>
+                      <div className="font-bold text-slate-900">Export Inventory CSV</div>
+                      <div className="text-[10px] text-slate-500 font-normal">
+                        Complete CSV export including case ratios, variant barcodes, and prepack units.
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      downloadInventoryJson(filteredItems.length > 0 ? filteredItems : items);
+                      showToast('success', 'Full Inventory JSON backup downloaded.');
+                      setShowExportMenu(false);
+                    }}
+                    className="w-full px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-xl flex items-start gap-2.5 transition text-left"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+                    <div>
+                      <div className="font-bold text-slate-900">Complete JSON Backup</div>
+                      <div className="text-[10px] text-slate-500 font-normal">
+                        Full hierarchical data dump with nested variants and branch overrides.
+                      </div>
+                    </div>
+                  </button>
+                </div>
               )}
             </div>
 
@@ -1701,52 +1715,41 @@ export const InventoryMasterView: React.FC<InventoryMasterViewProps> = ({
 
       {/* Item Details & Edit Window Modal (Opens instantly when tapping any item on mobile or table) */}
       {showDetailModal && activeSelectedItem && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in">
-          <div className="bg-white rounded-3xl p-5 sm:p-6 max-w-lg w-full shadow-2xl border border-slate-100 space-y-4 animate-in zoom-in-95 my-6">
-            {/* Header */}
-            <div className="flex items-start justify-between border-b border-slate-100 pb-3">
-              <div>
-                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">
-                  {activeSelectedItem.itemId}
-                </span>
-                <h2 className="text-xl font-black text-slate-950 mt-1 leading-tight">
-                  {activeSelectedItem.itemName}
-                </h2>
-                <p className="text-xs text-slate-500 font-medium mt-0.5">
-                  Category: {activeSelectedItem.category}
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5">
-                {canManageInventory && (
-                  <>
-                    <button
-                      title="Edit Item"
-                      onClick={() => handleEditClick(activeSelectedItem)}
-                      className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
-                    >
-                      <Edit2 className="w-4 h-4" />
-                    </button>
-                    <button
-                      title="Delete Item"
-                      onClick={() => {
-                        handleDeleteClick(activeSelectedItem.itemId, activeSelectedItem.itemName);
-                        setShowDetailModal(false);
-                      }}
-                      className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </>
-                )}
+        <AppModal
+          isOpen={true}
+          onClose={() => setShowDetailModal(false)}
+          title={activeSelectedItem.itemName}
+          headerMeta={activeSelectedItem.itemId}
+          subtitle={`Category: ${activeSelectedItem.category}`}
+          theme="light"
+          maxWidthClass="max-w-lg"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+          headerActions={
+            canManageInventory ? (
+              <>
                 <button
-                  title="Close Window"
-                  onClick={() => setShowDetailModal(false)}
-                  className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition text-sm font-bold cursor-pointer"
+                  type="button"
+                  title="Edit Item"
+                  onClick={() => handleEditClick(activeSelectedItem)}
+                  className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
                 >
-                  ✕
+                  <Edit2 className="w-4 h-4" />
                 </button>
-              </div>
-            </div>
+                <button
+                  type="button"
+                  title="Delete Item"
+                  onClick={() => {
+                    handleDeleteClick(activeSelectedItem.itemId, activeSelectedItem.itemName);
+                    setShowDetailModal(false);
+                  }}
+                  className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </>
+            ) : undefined
+          }
+        >
 
             {/* Pricing & Stock Cards (Exact layout from Screenshot 1) */}
             <div className="grid grid-cols-2 gap-3">
@@ -1882,31 +1885,25 @@ export const InventoryMasterView: React.FC<InventoryMasterViewProps> = ({
                 </div>
               )}
             </div>
-          </div>
-        </div>
+        </AppModal>
       )}
 
       {/* Break Case Modal */}
       {breakCaseItem && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-100 space-y-5 animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-2xl bg-indigo-50 text-indigo-600">
-                  <Scissors className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">Break Case to Singles</h3>
-                  <p className="text-xs text-slate-500">{breakCaseItem.itemName} ({breakCaseItem.itemId})</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setBreakCaseItem(null)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-semibold p-1"
-              >
-                ✕
-              </button>
+        <AppModal
+          isOpen={true}
+          onClose={() => setBreakCaseItem(null)}
+          title="Break Case to Singles"
+          subtitle={`${breakCaseItem.itemName} (${breakCaseItem.itemId})`}
+          headerIcon={
+            <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600">
+              <Scissors className="w-5 h-5" />
             </div>
+          }
+          theme="light"
+          maxWidthClass="max-w-md"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-5"
+        >
 
             <div className="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-4 space-y-2 text-sm text-indigo-900">
               <div className="flex justify-between font-medium">
@@ -1984,34 +1981,28 @@ export const InventoryMasterView: React.FC<InventoryMasterViewProps> = ({
                 Confirm Break
               </button>
             </div>
-          </div>
-        </div>
+        </AppModal>
       )}
 
       {/* Quick Sell Modal */}
       {quickSellItem && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-100 space-y-5 animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-2xl bg-emerald-50 text-emerald-600">
-                  <ShoppingBag className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">Process Quick Sale</h3>
-                  <p className="text-xs text-slate-500">{quickSellItem.itemName} ({quickSellItem.itemId})</p>
-                </div>
-              </div>
-              <button
-                onClick={() => {
-                  setQuickSellItem(null);
-                  setPromptMessage(null);
-                }}
-                className="text-slate-400 hover:text-slate-600 text-sm font-semibold p-1"
-              >
-                ✕
-              </button>
+        <AppModal
+          isOpen={true}
+          onClose={() => {
+            setQuickSellItem(null);
+            setPromptMessage(null);
+          }}
+          title="Process Quick Sale"
+          subtitle={`${quickSellItem.itemName} (${quickSellItem.itemId})`}
+          headerIcon={
+            <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
+              <ShoppingBag className="w-5 h-5" />
             </div>
+          }
+          theme="light"
+          maxWidthClass="max-w-md"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-5"
+        >
 
             {/* Current Stock Indicator */}
             <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 p-3 rounded-2xl border border-slate-200">
@@ -2138,8 +2129,7 @@ export const InventoryMasterView: React.FC<InventoryMasterViewProps> = ({
                 </div>
               </div>
             )}
-          </div>
-        </div>
+        </AppModal>
       )}
 
       {/* Unified Add / Edit Item Modal with packaging ratio variant / recalculation handling */}

@@ -35,6 +35,7 @@ import {
 } from '../../services/cashCustodyService';
 import { SyncStatusDot } from '../common/SyncStatusDot';
 import { retrySyncInvoice } from '../../services/googleSheetsSync';
+import { AppModal } from '../ui/AppModal';
 
 
 interface CashLiftModalProps {
@@ -261,37 +262,22 @@ export const CashLiftModal: React.FC<CashLiftModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
-      <div className="relative w-full max-w-2xl bg-slate-900 border border-slate-700/80 rounded-3xl shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95 duration-150">
-        
-        {/* Header */}
-        <div className="p-4 sm:p-5 bg-gradient-to-r from-emerald-950/70 via-slate-900 to-purple-950/60 border-b border-slate-800 flex items-center justify-between shrink-0">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shadow-inner">
-              <Banknote className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <h2 className="text-base sm:text-lg font-black text-white tracking-tight">
-                  Supervisor Cash Lift / Till Pick-Up
-                </h2>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-900/60 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold uppercase tracking-wider">
-                  Dual PIN Secure
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Transfer excess till cash from cashier drawer to supervisor vault/safe
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition"
-          >
-            <X className="w-4 h-4" />
-          </button>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      modalId="cash_lift_modal"
+      title="Supervisor Cash Lift / Till Pick-Up"
+      subtitle="Transfer excess till cash from cashier drawer to supervisor vault/safe"
+      headerMeta="Dual PIN Secure"
+      headerIcon={
+        <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shadow-inner">
+          <Banknote className="w-5 h-5" />
         </div>
+      }
+      headerClassName="bg-gradient-to-r from-emerald-950/70 via-slate-900 to-purple-950/60 border-slate-800 text-white"
+      maxWidthClass="max-w-2xl"
+      bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
+    >
 
         {/* Till Context Bar */}
         <div className="bg-slate-950/80 px-4 py-2.5 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
@@ -324,7 +310,7 @@ export const CashLiftModal: React.FC<CashLiftModalProps> = ({
                 Cash Lift Successfully Completed!
               </h3>
               <p className="text-xs text-slate-300 max-w-md mx-auto">
-                <strong className="text-emerald-400 font-mono text-sm">${completedRecord.totalAmount.toFixed(2)}</strong> has been collected by Supervisor{' '}
+                <strong className="text-emerald-400 font-mono text-sm">${(Number(completedRecord.totalAmount) || 0).toFixed(2)}</strong> has been collected by Supervisor{' '}
                 <strong className="text-white">{completedRecord.supervisorName}</strong> and automatically recorded in Form 2 CashLog as a till payout.
               </p>
 
@@ -370,15 +356,15 @@ export const CashLiftModal: React.FC<CashLiftModalProps> = ({
                   <span className="text-slate-500 text-[10px] uppercase font-bold block mb-1">
                     Denominations Counted
                   </span>
-                  {Object.entries(completedRecord.denominations).map(([note, qty]) => (
+                  {Object.entries(completedRecord.denominations || {}).map(([note, qty]) => (
                     <div key={note} className="flex justify-between text-slate-300">
                       <span>${note} x {String(qty)}</span>
-                      <span className="font-bold">${(parseFloat(note) * Number(qty)).toFixed(2)}</span>
+                      <span className="font-bold">${((parseFloat(note) || 0) * (Number(qty) || 0)).toFixed(2)}</span>
                     </div>
                   ))}
                   <div className="flex justify-between text-white font-black pt-1 border-t border-slate-800 text-sm">
                     <span>TOTAL LIFT:</span>
-                    <span className="text-emerald-400">${completedRecord.totalAmount.toFixed(2)}</span>
+                    <span className="text-emerald-400">${(Number(completedRecord.totalAmount) || 0).toFixed(2)}</span>
                   </div>
                 </div>
 
@@ -729,7 +715,6 @@ export const CashLiftModal: React.FC<CashLiftModalProps> = ({
             </form>
           )}
         </div>
-      </div>
-    </div>
+    </AppModal>
   );
 };

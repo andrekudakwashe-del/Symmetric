@@ -1,24 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import {
-  X,
   ArrowRight,
   ArrowRightLeft,
   CheckCircle2,
   AlertTriangle,
-  Server,
   Database,
-  FileSpreadsheet,
-  Flame,
-  Zap,
-  ShieldCheck,
-  Cpu,
   Clock,
   KeyRound,
   RefreshCw,
-  Sliders,
   Terminal,
   Play,
-  Check,
 } from 'lucide-react';
 import { Company } from '../../data/saasData';
 import {
@@ -35,6 +26,7 @@ import {
 import { migrationEngineService } from '../../services/backendAdapter/migrationEngine';
 import { roomBackendAdapter } from '../../services/backendAdapter/adapters/RoomAdapter';
 import { toTimeStringSafe } from '../../utils/dateUtils';
+import { AppModal } from '../ui/AppModal';
 
 interface MigrationWizardModalProps {
   isOpen: boolean;
@@ -149,38 +141,76 @@ export const MigrationWizardModal: React.FC<MigrationWizardModalProps> = ({
   const sourceAdapter = getBackendAdapter(sourceBackend);
   const destAdapter = getBackendAdapter(destinationBackend);
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/90 backdrop-blur-md animate-fadeIn">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-3xl w-full shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
-        {/* Header Bar */}
-        <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/50">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400">
-              <ArrowRightLeft className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-                Live Backend Migration Engine
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-bold">
-                  Phase B Wizard
-                </span>
-              </h3>
-              <p className="text-[11px] text-slate-400">
-                Tenant: <strong className="text-amber-400">{selectedCompany.company_name}</strong> (
-                {selectedCompany.company_id})
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isExecuting}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition disabled:opacity-40"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+  const handleSafeClose = () => {
+    if (!isExecuting) onClose();
+  };
 
+  return (
+    <AppModal
+      isOpen={isOpen}
+      onClose={handleSafeClose}
+      closeOnBackdrop={!isExecuting}
+      title="Live Backend Migration Engine"
+      headerMeta={`Phase B Wizard • ${selectedCompany.company_name} (${selectedCompany.company_id})`}
+      maxWidthClass="max-w-3xl"
+      modalId="migration_wizard_modal"
+      bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
+      headerIcon={
+        <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400">
+          <ArrowRightLeft className="w-5 h-5" />
+        </div>
+      }
+      footer={
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            {currentStep > 1 && currentStep < 4 && (
+              <button
+                type="button"
+                onClick={() => setCurrentStep((prev) => prev - 1)}
+                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition cursor-pointer"
+              >
+                Back
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {currentStep < 3 && (
+              <button
+                type="button"
+                onClick={() => setCurrentStep((prev) => prev + 1)}
+                className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition cursor-pointer active:scale-95"
+              >
+                <span>Continue</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+
+            {currentStep === 3 && (
+              <button
+                type="button"
+                onClick={handleStartMigration}
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-black flex items-center gap-2 shadow-lg shadow-emerald-900/30 transition cursor-pointer active:scale-95"
+              >
+                <Play className="w-3.5 h-3.5" />
+                <span>Execute Live Migration &amp; Cutover</span>
+              </button>
+            )}
+
+            {currentStep === 4 && (
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={isExecuting}
+                className="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-white text-xs font-bold transition cursor-pointer"
+              >
+                Close Wizard
+              </button>
+            )}
+          </div>
+        </div>
+      }
+    >
         {/* Stepper Indicator */}
         <div className="px-6 py-3 bg-slate-950/80 border-b border-slate-800/80 flex items-center justify-between text-xs font-mono">
           <div className={`flex items-center gap-1.5 ${currentStep >= 1 ? 'text-amber-400 font-bold' : 'text-slate-500'}`}>
@@ -514,56 +544,6 @@ export const MigrationWizardModal: React.FC<MigrationWizardModalProps> = ({
           )}
         </div>
 
-        {/* Footer Actions */}
-        <div className="px-5 py-4 border-t border-slate-800 bg-slate-950/70 flex items-center justify-between">
-          <div>
-            {currentStep > 1 && currentStep < 4 && (
-              <button
-                type="button"
-                onClick={() => setCurrentStep((prev) => prev - 1)}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition cursor-pointer"
-              >
-                Back
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {currentStep < 3 && (
-              <button
-                type="button"
-                onClick={() => setCurrentStep((prev) => prev + 1)}
-                className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition cursor-pointer active:scale-95"
-              >
-                <span>Continue</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            )}
-
-            {currentStep === 3 && (
-              <button
-                type="button"
-                onClick={handleStartMigration}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-black flex items-center gap-2 shadow-lg shadow-emerald-900/30 transition cursor-pointer active:scale-95"
-              >
-                <Play className="w-3.5 h-3.5" />
-                <span>Execute Live Migration &amp; Cutover</span>
-              </button>
-            )}
-
-            {currentStep === 4 && (
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={isExecuting}
-                className="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-white text-xs font-bold transition cursor-pointer"
-              >
-                Close Wizard
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
+    </AppModal>
   );
 };

@@ -291,7 +291,7 @@ export const recordWalletTransfer = (data: {
     addExpense({
       date: today,
       category: 'Bank & Transaction Fees',
-      description: `Transfer / Withdrawal Fee: ${fromWalletName} -> ${toWalletName} (Sent: $${data.amountSent.toFixed(2)}, Recv: $${data.amountReceived.toFixed(2)}, Fee: $${data.bankCharge.toFixed(2)})`,
+      description: `Transfer / Withdrawal Fee: ${fromWalletName} -> ${toWalletName} (Sent: $${(Number(data.amountSent) || 0).toFixed(2)}, Recv: $${(Number(data.amountReceived) || 0).toFixed(2)}, Fee: $${(Number(data.bankCharge) || 0).toFixed(2)})`,
       amount: data.bankCharge,
       staffId: data.currentUser.id,
       staffName: data.currentUser.name,
@@ -490,7 +490,7 @@ export const approveInternalConsumption = (
       approvedBy: approver.id,
       approvedByName: approver.name,
       approvalTimestamp: new Date().toISOString(),
-      notes: `Approved with PIN by ${approver.name}. Non-cash inventory meal/supplies: affects profit in P&L, zero cash outflow from till drawer. Retail value: $${req.totalRetail.toFixed(2)}, Cost: $${req.totalCost.toFixed(2)}.`,
+      notes: `Approved with PIN by ${approver.name}. Non-cash inventory meal/supplies: affects profit in P&L, zero cash outflow from till drawer. Retail value: $${(Number(req.totalRetail) || 0).toFixed(2)}, Cost: $${(Number(req.totalCost) || 0).toFixed(2)}.`,
       companyId: compId,
       branchId: brId,
     });
@@ -520,7 +520,7 @@ export const approveInternalConsumption = (
   saveInternalConsumptions(list);
   enqueueSync('InternalConsumption' as any, 'UPDATE', req);
   notifyInternalConsumptionChanged(req);
-  return { success: true, message: `Approved shop use #${req.id} at cost ($${req.totalCost.toFixed(2)}). Stock updated.`, record: req };
+  return { success: true, message: `Approved shop use #${req.id} at cost ($${(Number(req.totalCost) || 0).toFixed(2)}). Stock updated.`, record: req };
 };
 
 export const rejectInternalConsumption = (

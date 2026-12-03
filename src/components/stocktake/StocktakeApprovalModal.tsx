@@ -17,6 +17,7 @@ import {
 import { StocktakeSession, Salesperson } from '../../types';
 import { verifySalespersonPin, StocktakeCommitProgress } from '../../db/roomDatabase';
 import { isStocktakeLeader, isStocktakeAuditor } from '../../services/stocktakeAccessService';
+import { AppModal } from '../ui/AppModal';
 
 interface StocktakeApprovalModalProps {
   session: StocktakeSession;
@@ -108,38 +109,64 @@ export const StocktakeApprovalModal: React.FC<StocktakeApprovalModalProps> = ({
     ? Math.min(100, Math.round((commitProgress.processed / Math.max(1, commitProgress.total)) * 100))
     : 0;
 
+  const handleSafeClose = () => {
+    if (!isSubmitting) onClose();
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-        {/* Header */}
-        <div className="px-6 py-4 bg-slate-800/90 border-b border-slate-700 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-white">
-                {isAuditorCertMode
-                  ? 'Auditor Pre-Commit Certification'
-                  : 'Owner Master Stocktake Committal & Signoff'}
-              </h2>
-              <p className="text-xs text-slate-400">
-                Session: {session.title} ({session.sessionId})
-              </p>
-            </div>
-          </div>
+    <AppModal
+      isOpen={true}
+      onClose={handleSafeClose}
+      closeOnBackdrop={!isSubmitting}
+      modalId="stocktake_approval_modal"
+      maxWidthClass="max-w-2xl"
+      title={
+        isAuditorCertMode
+          ? 'Auditor Pre-Commit Certification'
+          : 'Owner Master Stocktake Committal & Signoff'
+      }
+      subtitle={`Session: ${session.title} (${session.sessionId})`}
+      headerIcon={
+        <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400">
+          <ShieldCheck className="w-5 h-5" />
+        </div>
+      }
+      headerClassName="bg-slate-800/90 border-slate-700 text-white"
+      panelClassName="border-slate-700"
+      bodyClassName="flex-1 min-h-0 overflow-y-auto"
+      footerClassName="bg-slate-800/90 border-slate-700"
+      footer={
+        <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             disabled={isSubmitting}
-            onClick={onClose}
-            className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition disabled:opacity-40 disabled:cursor-not-allowed"
+            onClick={handleSafeClose}
+            className="px-4 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-700 transition disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            <X className="w-5 h-5" />
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleConfirmApproval}
+            disabled={isSubmitting || !isAuthorized}
+            className={`px-5 py-2 rounded-lg text-xs font-bold text-white shadow-lg flex items-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed ${
+              isAuditorCertMode ? 'bg-amber-600 hover:bg-amber-500' : 'bg-blue-600 hover:bg-blue-500'
+            }`}
+          >
+            <ShieldCheck className="w-4 h-4" />
+            {isSubmitting
+              ? commitProgress
+                ? `Committing ${progressPercent}%...`
+                : 'Processing...'
+              : isAuditorCertMode
+              ? 'Certify Counts Ready for Owner'
+              : 'Authorize & Commit to Inventory Master'}
           </button>
         </div>
-
-        {/* Content */}
-        <form onSubmit={handleConfirmApproval} className="flex-1 overflow-y-auto p-6 space-y-5">
+      }
+    >
+      {/* Content */}
+      <form onSubmit={handleConfirmApproval} className="p-5 sm:p-6 space-y-5">
           {/* Authorization Check Alert */}
           {!isAuthorized ? (
             <div className="bg-rose-950/50 border border-rose-800/80 rounded-xl p-4 text-xs text-rose-200 flex items-start gap-3">
@@ -316,37 +343,7 @@ export const StocktakeApprovalModal: React.FC<StocktakeApprovalModalProps> = ({
               </p>
             </div>
           )}
-        </form>
-
-        {/* Footer */}
-        <div className="px-6 py-4 bg-slate-800/90 border-t border-slate-700 flex items-center justify-between">
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={onClose}
-            className="px-4 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-700 transition disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleConfirmApproval}
-            disabled={isSubmitting || !isAuthorized}
-            className={`px-5 py-2 rounded-lg text-xs font-bold text-white shadow-lg flex items-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed ${
-              isAuditorCertMode ? 'bg-amber-600 hover:bg-amber-500' : 'bg-blue-600 hover:bg-blue-500'
-            }`}
-          >
-            <ShieldCheck className="w-4 h-4" />
-            {isSubmitting
-              ? commitProgress
-                ? `Committing ${progressPercent}%...`
-                : 'Processing...'
-              : isAuditorCertMode
-              ? 'Certify Counts Ready for Owner'
-              : 'Authorize & Commit to Inventory Master'}
-          </button>
-        </div>
-      </div>
-    </div>
+      </form>
+    </AppModal>
   );
 };

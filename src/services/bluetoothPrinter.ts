@@ -43,6 +43,7 @@ export interface BluetoothPrinterConfig {
 export interface ReceiptPrintData {
   invoiceId: string;
   date: string;
+  businessDate?: string;
   cashierName: string;
   customerName?: string;
   items: Array<{ name: string; quantity: number; unitPrice: number; total: number }>;
@@ -1227,6 +1228,9 @@ class BluetoothThermalPrinter {
     writeBytes(0x1b, 0x61, 0x00); // Left align
     writeColumns('Invoice #:', data.invoiceId);
     writeColumns('Date / Time:', data.date);
+    if (data.businessDate) {
+      writeColumns('Trading Day:', data.businessDate);
+    }
     if (config.showCashier) {
       writeColumns('Cashier:', data.cashierName);
     }

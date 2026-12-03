@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { InventoryItem } from '../../types';
 import { decomposeStockUnits, normalizeStockFields } from '../../utils/inventoryMath';
+import { AppModal } from '../ui/AppModal';
 
 interface PackagingRatioModalProps {
   isOpen: boolean;
@@ -50,34 +51,23 @@ export const PackagingRatioModal: React.FC<PackagingRatioModalProps> = ({
   const simulatedNewSingles = simulatedDecomp.stockSingles;
 
   return (
-    <div
-      id="modal-packaging-ratio-handler"
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-sm overflow-hidden"
-    >
-      <div className="bg-slate-850 border border-slate-700 rounded-3xl w-full max-w-xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        {/* Modal Header */}
-        <div className="shrink-0 p-5 bg-slate-800 border-b border-slate-700 flex items-start justify-between">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 font-bold shrink-0">
-              <Boxes className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-white">Units Per Case Changed</h3>
-              <p className="text-xs text-slate-400">
-                You changed packaging ratio for <span className="text-white font-semibold">{item.itemName}</span>
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-700 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      modalId="packaging_ratio_modal"
+      zIndexClass="z-[60]"
+      maxWidthClass="max-w-xl"
+      title="Units Per Case Changed"
+      headerMeta={`Packaging ratio changed for ${item.itemName}`}
+      headerIcon={
+        <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 font-bold shrink-0">
+          <Boxes className="w-5 h-5" />
         </div>
-
-        {/* Current State vs New Ratio Comparison */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">
+      }
+      bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
+    >
+      {/* Current State vs New Ratio Comparison */}
+      <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
           <div className="p-4 rounded-xl bg-slate-900 border border-slate-700/80 flex items-center justify-between">
             <div>
               <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">
@@ -227,7 +217,6 @@ export const PackagingRatioModal: React.FC<PackagingRatioModalProps> = ({
               : `Recalculate Stock to Case of ${newUnitsPerCase}`}
           </button>
         </div>
-      </div>
-    </div>
+    </AppModal>
   );
 };

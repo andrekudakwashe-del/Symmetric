@@ -10,7 +10,6 @@ import {
   Printer,
   ShoppingBag,
   Smartphone,
-  X,
 } from 'lucide-react';
 import {
   CashierShiftReportData,
@@ -25,6 +24,7 @@ import {
 } from '../../services/bluetoothPrinter';
 import { getActiveCurrencies } from '../../db/roomDatabase';
 import { Form4BalancingResult, Salesperson } from '../../types';
+import { AppModal } from '../ui/AppModal';
 
 export interface ShiftAuditDataPayload {
   staff: Salesperson | { id: string; name: string; role?: string };
@@ -45,9 +45,11 @@ interface CashierShiftReportModalProps {
   onClose: () => void;
 }
 
-const fmtMoney = (n: number) => `$${Number(n || 0).toFixed(2)}`;
-const fmtSigned = (n: number) =>
-  Math.abs(n) < 0.01 ? '$0.00' : n < 0 ? `-$${Math.abs(n).toFixed(2)}` : `+$${n.toFixed(2)}`;
+const fmtMoney = (n: number) => `$${(Number(n) || 0).toFixed(2)}`;
+const fmtSigned = (n: number) => {
+  const safe = Number(n) || 0;
+  return Math.abs(safe) < 0.01 ? '$0.00' : safe < 0 ? `-$${Math.abs(safe).toFixed(2)}` : `+$${safe.toFixed(2)}`;
+};
 
 export const CashierShiftReportModal: React.FC<CashierShiftReportModalProps> = ({
   report,
@@ -150,76 +152,88 @@ export const CashierShiftReportModal: React.FC<CashierShiftReportModalProps> = (
   const isNarrow58 = paperFormat === '58mm';
 
   return (
-    <div className="shift-report-print-root fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-4xl max-h-[93vh] flex flex-col shadow-2xl overflow-hidden animate-scaleUp">
-        {/* Modal Header (Hidden on Print) */}
-        <div className="print:hidden p-4 sm:p-5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-950/70">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#6A4DFF] to-[#FF8A00] flex items-center justify-center text-white font-bold text-base shadow-md">
-              {report.staffName.charAt(0)}
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <h3 className="text-base font-bold text-white">
-                  Cashier Shift Report: {report.staffName}
-                </h3>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                    isBalanced
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                      : isShort
-                      ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                      : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                  }`}
-                >
-                  {report.status}
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Date: <strong className="text-slate-200">{report.date}</strong> • Staff #{report.staffId} • Shift {report.shiftId.slice(-12)}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center space-x-2">
-            {/* Sub-Tabs: Printable Report vs Raw Canonical Movements */}
-            <div className="flex items-center bg-slate-900 border border-slate-700 rounded-xl p-1 text-xs">
-              <button
-                type="button"
-                onClick={() => setActiveTab('report')}
-                className={`px-3 py-1.5 rounded-lg font-bold flex items-center space-x-1.5 transition ${
-                  activeTab === 'report'
-                    ? 'bg-[#6A4DFF] text-white shadow'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <FileText className="w-3.5 h-3.5" />
-                <span>Shift Report</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('movements')}
-                className={`px-3 py-1.5 rounded-lg font-bold flex items-center space-x-1.5 transition ${
-                  activeTab === 'movements'
-                    ? 'bg-slate-700 text-white shadow'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <History className="w-3.5 h-3.5" />
-                <span>Raw Ledger ({auditData.staffMovements.length})</span>
-              </button>
-            </div>
-
+    <AppModal
+      isOpen={true}
+      onClose={onClose}
+      title={`Cashier Shift Report: ${report.staffName}`}
+      headerMeta={`${report.status} • Date: ${report.date} • Staff #${report.staffId} • Shift ${report.shiftId.slice(-12)}`}
+      maxWidthClass="max-w-4xl"
+      modalId="cashier_shift_report_modal"
+      overlayClassName="shift-report-print-root"
+      headerClassName="print:hidden bg-slate-950/70 border-slate-800 text-white"
+      bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
+      footerClassName="print:hidden bg-slate-950 border-slate-800"
+      headerIcon={
+        <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#6A4DFF] to-[#FF8A00] flex items-center justify-center text-white font-bold text-base shadow-md">
+          {report.staffName.charAt(0)}
+        </div>
+      }
+      headerTabs={
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center bg-slate-900 border border-slate-700 rounded-xl p-1 text-xs">
             <button
               type="button"
-              onClick={onClose}
-              className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition"
-              title="Close"
+              onClick={() => setActiveTab('report')}
+              className={`px-3 py-1.5 rounded-lg font-bold flex items-center space-x-1.5 transition ${
+                activeTab === 'report'
+                  ? 'bg-[#6A4DFF] text-white shadow'
+                  : 'text-slate-400 hover:text-white'
+              }`}
             >
-              <X className="w-4 h-4" />
+              <FileText className="w-3.5 h-3.5" />
+              <span>Shift Report</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('movements')}
+              className={`px-3 py-1.5 rounded-lg font-bold flex items-center space-x-1.5 transition ${
+                activeTab === 'movements'
+                  ? 'bg-slate-700 text-white shadow'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <History className="w-3.5 h-3.5" />
+              <span>Raw Ledger ({auditData.staffMovements.length})</span>
             </button>
           </div>
+          <span
+            className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+              isBalanced
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                : isShort
+                ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+            }`}
+          >
+            {report.status}
+          </span>
         </div>
+      }
+      footer={
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-[11px] text-slate-400 flex items-center space-x-1.5 min-w-0">
+            {isBalanced ? (
+              <>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span className="truncate">Balanced — ready for cashier sign-off.</span>
+              </>
+            ) : (
+              <>
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span className="truncate">Review variance notes and print for cashier sign-off.</span>
+              </>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition shrink-0"
+          >
+            Close Shift Report
+          </button>
+        </div>
+      }
+    >
 
         {/* ===================================================================== */}
         {/* TAB 1: PRINTABLE CASHIER SHIFT REPORT (58mm / 80mm / A4)               */}
@@ -604,7 +618,7 @@ export const CashierShiftReportModal: React.FC<CashierShiftReportModalProps> = (
                               <div className="flex justify-between text-[10px] text-slate-600">
                                 <span>Native Collected:</span>
                                 <span>
-                                  {mc.nativeExpected.toFixed(2)} {mc.currency}
+                                  {(Number(mc.nativeExpected) || 0).toFixed(2)} {mc.currency}
                                 </span>
                               </div>
                             )}
@@ -633,7 +647,7 @@ export const CashierShiftReportModal: React.FC<CashierShiftReportModalProps> = (
                                     Gds {fmtMoney(tx.goodsUsd)} | Out -{fmtMoney(tx.cashOutUsd)}
                                   </span>
                                   <span>
-                                    {tx.nativeAmount.toFixed(2)} {tx.currency}
+                                    {(Number(tx.nativeAmount) || 0).toFixed(2)} {tx.currency}
                                   </span>
                                 </div>
                                 {tx.popReference && (
@@ -726,7 +740,7 @@ export const CashierShiftReportModal: React.FC<CashierShiftReportModalProps> = (
                     {report.excludedShopUseCount > 0 && (
                       <div className="mt-1 text-[9px] text-slate-500 italic">
                         * Excluded {report.excludedShopUseCount} non-cash Shop Use item(s) ($
-                        {report.excludedShopUseAmount.toFixed(2)}).
+                        {(Number(report.excludedShopUseAmount) || 0).toFixed(2)}).
                       </div>
                     )}
                   </div>
@@ -1237,8 +1251,8 @@ export const CashierShiftReportModal: React.FC<CashierShiftReportModalProps> = (
                         {chg.notes && <span className="text-slate-400 ml-1.5">"{chg.notes}"</span>}
                       </div>
                       <div className="text-right font-mono-num font-bold">
-                        {chg.in > 0 && <span className="text-emerald-400">+${chg.in.toFixed(2)} In </span>}
-                        {chg.out > 0 && <span className="text-rose-400">-${chg.out.toFixed(2)} Out</span>}
+                        {(Number(chg.in) || 0) > 0 && <span className="text-emerald-400">+${(Number(chg.in) || 0).toFixed(2)} In </span>}
+                        {(Number(chg.out) || 0) > 0 && <span className="text-rose-400">-${(Number(chg.out) || 0).toFixed(2)} Out</span>}
                       </div>
                     </div>
                   ))}
@@ -1336,30 +1350,6 @@ export const CashierShiftReportModal: React.FC<CashierShiftReportModalProps> = (
           </div>
         )}
 
-        {/* Modal Footer */}
-        <div className="print:hidden p-3.5 bg-slate-950 border-t border-slate-800 flex items-center justify-between">
-          <div className="text-[11px] text-slate-400 flex items-center space-x-1.5">
-            {isBalanced ? (
-              <>
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Balanced — ready for cashier sign-off.</span>
-              </>
-            ) : (
-              <>
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-                <span>Review variance notes and print for cashier sign-off.</span>
-              </>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition"
-          >
-            Close Shift Report
-          </button>
-        </div>
-      </div>
-    </div>
+    </AppModal>
   );
 };

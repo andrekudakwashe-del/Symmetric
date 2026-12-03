@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, X, Check, Lock, Users, Save } from 'lucide-react';
+import { ShieldCheck, Check, Lock, Users, Save } from 'lucide-react';
 import { SavedReportTemplate, RoleId } from '../../types';
 import {
   getUserRoles,
   getReportPermissions,
   updateReportPermissions,
 } from '../../db/reportService';
+import { AppModal } from '../ui/AppModal';
 
 interface ReportPermissionsModalProps {
   isOpen: boolean;
@@ -88,33 +89,41 @@ export const ReportPermissionsModal: React.FC<ReportPermissionsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div className="w-full max-w-xl bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-5">
-        {/* Header */}
-        <div className="flex items-start justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-2xl bg-purple-500/20 text-purple-400 flex items-center justify-center border border-purple-500/30">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-black text-white flex items-center gap-2">
-                <span>Share Report &amp; Role Permissions</span>
-              </h3>
-              <p className="text-xs text-slate-400">
-                Grant view, edit, or export privileges for{' '}
-                <span className="text-purple-300 font-bold font-mono">"{report.name}"</span>
-              </p>
-            </div>
-          </div>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Share Report & Role Permissions"
+      subtitle={`Grant view, edit, or export privileges for "${report.name}"`}
+      maxWidthClass="max-w-xl"
+      modalId="report_permissions_modal"
+      bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-5"
+      headerIcon={
+        <div className="w-10 h-10 rounded-2xl bg-purple-500/20 text-purple-400 flex items-center justify-center border border-purple-500/30">
+          <ShieldCheck className="w-5 h-5" />
+        </div>
+      }
+      footer={
+        <div className="flex items-center justify-end space-x-3">
           <button
             type="button"
             id="btn-close-permissions-modal"
             onClick={onClose}
-            className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition"
+            className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition"
           >
-            <X className="w-5 h-5" />
+            Cancel
+          </button>
+          <button
+            type="button"
+            id="btn-save-report-permissions"
+            onClick={handleSave}
+            className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center space-x-2 shadow-lg shadow-purple-900/30 transition"
+          >
+            <Save className="w-4 h-4" />
+            <span>Apply Role Permissions</span>
           </button>
         </div>
+      }
+    >
 
         {/* Roles Table */}
         <div className="bg-slate-950/70 border border-slate-800 rounded-2xl overflow-hidden">
@@ -219,26 +228,6 @@ export const ReportPermissionsModal: React.FC<ReportPermissionsModalProps> = ({
           )}
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex items-center justify-end space-x-3 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            id="btn-save-report-permissions"
-            onClick={handleSave}
-            className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center space-x-2 shadow-lg shadow-purple-900/30 transition"
-          >
-            <Save className="w-4 h-4" />
-            <span>Apply Role Permissions</span>
-          </button>
-        </div>
-      </div>
-    </div>
+    </AppModal>
   );
 };

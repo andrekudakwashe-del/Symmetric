@@ -20,6 +20,7 @@ import {
 } from '../../utils/inventoryMath';
 import { saveInventoryItem } from '../../db/roomDatabase';
 import { meshSyncService } from '../../services/meshSyncService';
+import { AppModal } from '../ui/AppModal';
 
 interface ValuationAuditModalProps {
   isOpen: boolean;
@@ -252,41 +253,22 @@ export const ValuationAuditModal: React.FC<ValuationAuditModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4"
-      onClick={onClose}
-    >
-      <div
-        className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Fixed Header */}
-        <div className="px-4 sm:px-6 py-3.5 bg-slate-900 text-white flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center shrink-0">
-              <DollarSign className="w-5 h-5 text-emerald-400" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-black tracking-tight truncate">
-                Inventory Valuation Audit
-              </h2>
-              <p className="text-[11px] text-slate-400 truncate">
-                Inspect MWAC vs legacy formula & fix stale average costs
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer"
-            aria-label="Close valuation audit"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      modalId="valuation_audit_modal"
+      theme="light"
+      maxWidthClass="max-w-4xl"
+      title="Inventory Valuation Audit"
+      headerMeta="Inspect MWAC vs legacy formula & fix stale average costs"
+      headerIcon={
+        <div className="w-9 h-9 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center shrink-0">
+          <DollarSign className="w-5 h-5 text-emerald-400" />
         </div>
-
-        {/* Scrollable Body (keeps summary + list usable on small mobile viewports) */}
-        <div className="flex-1 overflow-y-auto">
+      }
+      headerClassName="bg-slate-900 border-slate-800 text-white"
+      bodyClassName="flex-1 min-h-0 overflow-y-auto"
+    >
           {/* Compact Summary Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 p-3.5 sm:p-4 bg-slate-50 border-b border-slate-200">
             <div className="bg-slate-900 text-white rounded-2xl p-3">
@@ -540,8 +522,6 @@ export const ValuationAuditModal: React.FC<ValuationAuditModalProps> = ({
               })
             )}
           </div>
-        </div>
-      </div>
-    </div>
+    </AppModal>
   );
 };

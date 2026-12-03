@@ -150,17 +150,25 @@ export function ingestMeshVoucherRecord(payload: any): boolean {
 export function ingestMeshClosureRecord(payload: any): boolean {
   if (!payload || (!payload.id && !payload.date)) return false;
   try {
+    const resolvedBranch = payload.branchId || payload.branch_id || 'BR-MAIN';
     const res = saveBusinessDayClosure(
       {
         ...payload,
-        id: payload.id || `EOD-${payload.date}-${payload.branchId || 'BR-MAIN'}`,
+        id: payload.id || `EOD-${String(payload.date || '').replace(/-/g, '')}-${resolvedBranch}`,
+        branchId: resolvedBranch,
+        branch_id: resolvedBranch,
       },
       { fromSync: true }
     );
-    window.dispatchEvent(new Event('saimetric_closures_updated'));
-    window.dispatchEvent(
-      new CustomEvent('saimetric_closures_updated', { detail: res.closure })
-    );
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('saimetric_closures_updated'));
+      window.dispatchEvent(
+        new CustomEvent('saimetric_closures_updated', { detail: res.closure })
+      );
+      window.dispatchEvent(
+        new CustomEvent('saimetric_business_day_updated', { detail: res.closure })
+      );
+    }
     return true;
   } catch (e) {
     console.warn('[MeshSyncService] ingestMeshClosure error:', e);

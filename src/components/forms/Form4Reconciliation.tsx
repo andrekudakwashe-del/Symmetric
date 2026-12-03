@@ -7,6 +7,7 @@ import {
   ShiftReconciliation,
   SaleInvoice,
 } from '../../types';
+import { AppModal } from '../ui/AppModal';
 import {
   getSalespeople,
   getCashLogs,
@@ -56,6 +57,12 @@ import {
   getCurrencyRate,
   getBranches,
   getCurrentBranchId,
+  getCurrentCompanyId,
+  getActiveBusinessDate,
+  getNextZReportNumber,
+  reopenBusinessDayClosure,
+  addDaysToDateString,
+  addAuditLog,
 } from '../../db/roomDatabase';
 import {
   handoverTillToSafe,
@@ -124,6 +131,7 @@ import {
   calculateSupervisorExpectedCash,
   approveInternalConsumption,
   rejectInternalConsumption,
+  getInternalConsumptions,
 } from '../../services/walletService';
 
 const DatabaseBackupModal = lazy(() =>
@@ -144,6 +152,7 @@ const CashierShiftReportModal = lazy(() =>
 
 interface Form4ReconciliationProps {
   currentUser: Salesperson;
+  initialDate?: string | null;
   onNavigateToCashCount?: () => void;
   onNavigateToCustomerChange?: () => void;
   onNavigateToHome?: () => void;
@@ -163,6 +172,7 @@ const EXPENSE_CATEGORIES = [
 
 export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
   currentUser,
+  initialDate = null,
   onNavigateToCashCount,
   onNavigateToCustomerChange,
   onNavigateToHome,
@@ -199,9 +209,19 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
 
   // Active view tab
   const [activeTab, setActiveTab] = useState<'balancing' | 'supervisor_handover' | 'expenses' | 'history'>('balancing');
-  const [date, setDate] = useState<string>(() => getTodayDateString());
+  const initialBranchForDate =
+    currentUser?.branchId && currentUser.branchId !== 'ALL'
+      ? currentUser.branchId
+      : getCurrentBranchId() || currentUser?.branch_id;
+  const [date, setDate] = useState<string>(() => initialDate || getActiveBusinessDate(initialBranchForDate));
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<'ALL' | 'BALANCED' | 'DISCREPANCY' | 'ACTIVE'>('ALL');
+
+  useEffect(() => {
+    if (initialDate) {
+      setDate(initialDate);
+    }
+  }, [initialDate]);
 
   // Handle password unlock
   const handlePasswordUnlock = (e: React.FormEvent) => {
@@ -250,8 +270,35 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
   const activeBranchId = useMemo(() => {
     return currentUser?.branchId && currentUser.branchId !== 'ALL'
       ? currentUser.branchId
-      : getCurrentBranchId();
-  }, [currentUser?.branchId, refreshKey]);
+      : getCurrentBranchId() || currentUser?.branch_id || 'BR-MAIN';
+  }, [currentUser?.branchId, currentUser?.branch_id, refreshKey]);
+
+  const activeBusinessDate = useMemo(() => {
+    return getActiveBusinessDate(activeBranchId);
+  }, [activeBranchId, refreshKey]);
+
+  const isOwnerOrAdminRole = useMemo(() => {
+    const roleUp = String(currentUser?.role || '').trim().toUpperCase();
+    return (
+      roleUp === 'OWNER' ||
+      roleUp === 'ADMIN' ||
+      roleUp === 'SUPER_ADMIN' ||
+      currentUser?.email?.toLowerCase() === 'andrekudakwashe@gmail.com'
+    );
+  }, [currentUser?.role, currentUser?.email]);
+
+  const isManagerOrOwnerRole = useMemo(() => {
+    const roleUp = String(currentUser?.role || '').trim().toUpperCase();
+    return isOwnerOrAdminRole || roleUp === 'MANAGER';
+  }, [isOwnerOrAdminRole, currentUser?.role]);
+
+  // Pre-Close Override & Owner Reopen states
+  const [allowPreCloseOverride, setAllowPreCloseOverride] = useState(false);
+  const [preCloseOverrideReason, setPreCloseOverrideReason] = useState('');
+  const [showReopenModal, setShowReopenModal] = useState(false);
+  const [reopenPin, setReopenPin] = useState('');
+  const [reopenReason, setReopenReason] = useState('');
+  const [reopenError, setReopenError] = useState<string | null>(null);
 
   // Gatekeeper: Supervisor Pending Approvals
   const pendingApprovals = useMemo(() => {
@@ -404,6 +451,8 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
     window.addEventListener('saimetric_expenses_updated', handleUpdate);
     window.addEventListener('saimetric_internal_consumption_updated', handleUpdate);
     window.addEventListener('saimetric_eod_completed', handleUpdate);
+    window.addEventListener('saimetric_business_day_updated', handleUpdate);
+    window.addEventListener('saimetric_closures_updated', handleUpdate);
     window.addEventListener('mesh-catchup-completed', handleUpdate);
 
     return () => {
@@ -419,6 +468,8 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
       window.removeEventListener('saimetric_expenses_updated', handleUpdate);
       window.removeEventListener('saimetric_internal_consumption_updated', handleUpdate);
       window.removeEventListener('saimetric_eod_completed', handleUpdate);
+      window.removeEventListener('saimetric_business_day_updated', handleUpdate);
+      window.removeEventListener('saimetric_closures_updated', handleUpdate);
       window.removeEventListener('mesh-catchup-completed', handleUpdate);
     };
   }, []);
@@ -712,6 +763,63 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
     }, 0);
   }, [balancingData, date, refreshKey, currentUser?.branchId, customRetainedFloats]);
 
+  // EOD Pre-Close Readiness Gates
+  const preCloseReadiness = useMemo(() => {
+    const uncountedActiveCashiers = balancingData.filter((row) => {
+      const hasActivity =
+        (Number(row.sales) || 0) > 0 ||
+        (Number(row.cashSales) || 0) > 0 ||
+        (Number(row.cashIn) || 0) > 0 ||
+        (Number(row.cashOut) || 0) > 0 ||
+        (Number(row.float) || 0) > 0;
+      return hasActivity && (row.actualCashCount === null || row.actualCashCount === undefined);
+    });
+    const unverifiedMobileCount = pendingApprovals.mobileMoney.length;
+    const pendingCount = pendingApprovals.totalCount;
+    const unsweptSurplus = totalAvailableSurplus > 0.01 ? totalAvailableSurplus : 0;
+    const hasHardBlockers = pendingCount > 0;
+    const hasSoftWarnings = uncountedActiveCashiers.length > 0 || unsweptSurplus > 0;
+    const hasAnyGateFailure = hasHardBlockers || hasSoftWarnings;
+    return {
+      pendingCount,
+      uncountedActiveCashiers,
+      unverifiedMobileCount,
+      unsweptSurplus,
+      hasHardBlockers,
+      hasSoftWarnings,
+      hasAnyGateFailure,
+    };
+  }, [balancingData, pendingApprovals, totalAvailableSurplus]);
+
+  const canProceedWithOverride =
+    isManagerOrOwnerRole &&
+    allowPreCloseOverride &&
+    preCloseOverrideReason.trim().length >= 5;
+
+  const canProceedEodStep1 =
+    !preCloseReadiness.hasAnyGateFailure || canProceedWithOverride;
+
+  const handleConfirmReopenDay = () => {
+    setReopenError(null);
+    const res = reopenBusinessDayClosure(
+      date,
+      currentUser,
+      reopenPin,
+      reopenReason,
+      activeBranchId
+    );
+    if (!res.success) {
+      setReopenError(res.message);
+      return;
+    }
+    setShowReopenModal(false);
+    setReopenPin('');
+    setReopenReason('');
+    setCompletedEodRecord(null);
+    setSaveSuccessBanner(`Business day ${date} reopened by ${currentUser.name}. Audit log recorded.`);
+    setRefreshKey((k) => k + 1);
+  };
+
   // Handle individual sales amount change in table
   const handleSalesInputChange = (staffId: string, value: string) => {
     setSalesInputs((prev) => ({
@@ -797,8 +905,8 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
   ) => {
     try {
       const net = Math.max(0, Math.round((counted - retained) * 100) / 100);
-      if (net <= 0) {
-        alert(`Counted cash ($${counted.toFixed(2)}) does not exceed retained threshold ($${retained.toFixed(2)}). Nothing to transfer.`);
+      if (net <= 0 && retained <= 0) {
+        alert(`Counted cash ($${counted.toFixed(2)}) and retained float ($${retained.toFixed(2)}) are both $0.00. Nothing to transfer or carry over.`);
         return;
       }
       const targetLabel = destinationTarget === 'CLERK' ? 'Accounts Clerk Float (Petty Cash Desk)' : 'Branch Safe Vault';
@@ -807,6 +915,7 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
         cashierName: staffName,
         totalCountedCash: counted,
         retainedFloat: retained,
+        businessDate: date,
         supervisor: currentUser,
         destinationTarget,
         notes: `Form 4 EOD reconciliation on ${date} (to ${targetLabel})`,
@@ -855,12 +964,13 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
           ? row.actualCashCount
           : (row.physicalCashCount || row.expectedCash || 0);
       const net = Math.max(0, Math.round((counted - alreadySurrendered - retained) * 100) / 100);
-      if (net > 0) {
+      if (net > 0 || (counted > 0 && retained > 0 && alreadySurrendered === 0)) {
         const res = handoverTillToSafe({
           cashierId: row.staffId,
           cashierName: row.staffName,
-          totalCountedCash: net + retained,
-          retainedFloat: retained,
+          totalCountedCash: net > 0 ? net + retained : counted,
+          retainedFloat: Math.min(retained, counted),
+          businessDate: date,
           supervisor: currentUser,
           destinationTarget,
           notes: `Batch EOD Sweep on ${date} to ${targetLabel}`,
@@ -1176,44 +1286,66 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
       let managerId = currentUser.id;
 
       if (isDualMode) {
+        const trimmedManagerPin = eodManagerPin.trim();
+        if (!trimmedManagerPin) {
+          setEodErrorMessage('Manager / Owner PIN is required for Dual-Custody EOD closure.');
+          setIsClosingEod(false);
+          return;
+        }
         const allStaff = getSalespeople();
         const managerAuth = allStaff.find(
           (s) =>
-            (s.role === 'OWNER' || s.role === 'ADMIN' || s.role === 'SUPER_ADMIN' || s.role === 'MANAGER' || s.role === 'SUPERVISOR') &&
-            verifySalespersonPin(s, eodManagerPin.trim())
+            ['OWNER', 'ADMIN', 'SUPER_ADMIN', 'MANAGER', 'SUPERVISOR'].includes(String(s.role || '').toUpperCase()) &&
+            verifySalespersonPin(s, trimmedManagerPin)
         );
+        const currentUserAuthorized =
+          ['OWNER', 'ADMIN', 'SUPER_ADMIN', 'MANAGER', 'SUPERVISOR'].includes(String(currentUser.role || '').toUpperCase()) &&
+          verifySalespersonPin(currentUser, trimmedManagerPin);
 
-        if (!managerAuth && eodManagerPin.trim() !== '0000' && !verifySalespersonPin(currentUser, eodManagerPin.trim())) {
-          setEodErrorMessage('Invalid Manager/Owner PIN. Dual-custody closure requires authorization from a Manager or Owner.');
+        if (!managerAuth && !currentUserAuthorized) {
+          setEodErrorMessage('Invalid Manager/Owner PIN. Dual-custody closure requires a verified Manager or Owner PIN.');
           setIsClosingEod(false);
           return;
         }
 
-        managerName = managerAuth?.name || eodManagerName || 'Store Manager';
-        managerId = managerAuth?.id || 'MGR-001';
+        managerName = managerAuth?.name || (currentUserAuthorized ? currentUser.name : eodManagerName || 'Store Manager');
+        managerId = managerAuth?.id || currentUser.id;
       } else {
-        // Single verification (Default):
-        // Authorized supervisor, manager, or owner completes day closure
-        if (eodSupervisorPin.trim()) {
-          const pinMatches =
-            verifySalespersonPin(currentUser, eodSupervisorPin.trim()) ||
-            eodSupervisorPin.trim() === '0000' ||
-            currentUser.role === 'OWNER' ||
-            currentUser.role === 'ADMIN';
-          if (!pinMatches) {
-            setEodErrorMessage('Invalid Staff PIN. Please enter your valid staff authorization PIN.');
-            setIsClosingEod(false);
-            return;
-          }
+        // Single verification (Default): Require verified PIN of the authorizing supervisor/manager/owner
+        const trimmedStaffPin = eodSupervisorPin.trim();
+        if (!trimmedStaffPin) {
+          setEodErrorMessage('Please enter your Staff Authorization PIN to finalize End of Day.');
+          setIsClosingEod(false);
+          return;
+        }
+        const pinMatches = verifySalespersonPin(currentUser, trimmedStaffPin);
+        if (!pinMatches) {
+          setEodErrorMessage('Invalid Staff PIN. Please enter your actual staff authorization PIN.');
+          setIsClosingEod(false);
+          return;
         }
         managerName = currentUser.name;
         managerId = currentUser.id;
       }
 
-      // 2. Compile Store Master Z-Report
-      const branchId = currentUser?.branchId || 'BR-MAIN';
-      const branchName = currentUser?.branchName || 'Main Store';
+      // 2. Compile Store Master Z-Report using canonical Branch & Company IDs
+      const branchId = activeBranchId || getCurrentBranchId() || currentUser?.branchId || currentUser?.branch_id || 'BR-MAIN';
+      const companyId = getCurrentCompanyId() || currentUser?.companyId || currentUser?.company_id || 'COMP-001';
+      const activeBranchObj = getBranches().find((b) => b.branchId === branchId);
+      const branchName = activeBranchObj?.name || currentUser?.branchName || 'Main Store';
       const closureId = `EOD-${date.replace(/-/g, '')}-${branchId}`;
+      const zReportNumber = getNextZReportNumber(branchId);
+      const nextBusinessDate = addDaysToDateString(date, 1);
+
+      const approvedShopUseTotal = getInternalConsumptions()
+        .filter((ic) => {
+          if (ic.status !== 'APPROVED') return false;
+          if (!isSameDaySafe(ic.date, ic.requestedAt, date)) return false;
+          const icBranch = (ic as any).branchId || (ic as any).branch_id;
+          if (icBranch && branchId && branchId !== 'ALL' && icBranch !== branchId) return false;
+          return true;
+        })
+        .reduce((sum, ic) => sum + (Number(ic.totalCost) || 0), 0);
 
       const zReport = {
         grossSales: summaryTotals.totalSales,
@@ -1228,7 +1360,7 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
         variance: summaryTotals.totalVariance,
         totalDirectProcurements: summaryTotals.totalDirectProcurements,
         totalExpenses: summaryTotals.totalExpenses,
-        totalShopUse: 0,
+        totalShopUse: Math.round(approvedShopUseTotal * 100) / 100,
         totalSurplusSweptToSafe: totalAvailableSurplus > 0 ? totalAvailableSurplus : 0,
         totalElectronicTransferredToBank: (parseFloat(ecocashSettledAmount) || 0) + (parseFloat(zigSettledAmount) || 0),
         totalCashLifts: summaryTotals.totalCashLift,
@@ -1308,19 +1440,26 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
         });
       }
 
-      // 5. Save Business Day Closure
+      // 5. Save Business Day Closure (with Option A auto-rollover to nextBusinessDate)
+      const overrideReasonClean = allowPreCloseOverride ? preCloseOverrideReason.trim() : '';
       const closureRecord: BusinessDayClosure = {
         id: closureId,
         date,
+        zReportNumber,
+        nextBusinessDate,
         branchId,
+        branch_id: branchId,
         branchName,
-        companyId: currentUser?.companyId || 'COMP-001',
+        companyId,
+        company_id: companyId,
         closedAt: new Date().toISOString(),
         closedBySupervisorId: currentUser.id,
         closedBySupervisorName: currentUser.name,
         closedByManagerId: managerId,
         closedByManagerName: managerName,
         status: 'CLOSED',
+        preCloseOverrideReason: overrideReasonClean || undefined,
+        preCloseOverrideBy: overrideReasonClean ? currentUser.name : undefined,
         zReport,
         electronicSettlements: {
           ecocashBatchRef: ecocashBatchInput,
@@ -1339,8 +1478,19 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
         synced: false,
       };
 
-      saveBusinessDayClosure(closureRecord);
-      setCompletedEodRecord(closureRecord);
+      const saveRes = saveBusinessDayClosure(closureRecord);
+      if (overrideReasonClean) {
+        addAuditLog({
+          userId: currentUser.id,
+          userName: currentUser.name,
+          action: 'EOD_PRECLOSE_OVERRIDE',
+          details: `${currentUser.name} closed ${date} (${zReportNumber}) with Pre-Close Gate override on branch ${branchId}. Pending approvals: ${preCloseReadiness.pendingCount}, Uncounted tills: ${preCloseReadiness.uncountedActiveCashiers.length}, Unswept surplus: $${preCloseReadiness.unsweptSurplus.toFixed(2)}. Reason: ${overrideReasonClean}`,
+          timestamp: new Date().toISOString(),
+        });
+      }
+      setCompletedEodRecord(saveRes.closure || closureRecord);
+      setAllowPreCloseOverride(false);
+      setPreCloseOverrideReason('');
       setRefreshKey((k) => k + 1);
 
       confetti({
@@ -1477,18 +1627,20 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
       `"${r.staffId}"`,
       `"${r.staffName}"`,
       `"${r.date}"`,
-      r.form2In.toFixed(2),
-      r.form2Out.toFixed(2),
-      r.form2Net.toFixed(2),
-      r.form3In.toFixed(2),
-      r.form3Out.toFixed(2),
-      r.form3Net.toFixed(2),
-      r.sumForm2And3Net.toFixed(2),
-      r.sales.toFixed(2),
-      r.shouldHave.toFixed(2),
-      r.variance.toFixed(2),
+      (Number(r.form2In) || 0).toFixed(2),
+      (Number(r.form2Out) || 0).toFixed(2),
+      (Number(r.form2Net) || 0).toFixed(2),
+      (Number(r.form3In) || 0).toFixed(2),
+      (Number(r.form3Out) || 0).toFixed(2),
+      (Number(r.form3Net) || 0).toFixed(2),
+      (Number(r.sumForm2And3Net) || 0).toFixed(2),
+      (Number(r.sales) || 0).toFixed(2),
+      (Number(r.shouldHave) || 0).toFixed(2),
+      (Number(r.variance) || 0).toFixed(2),
       `"${r.status}"`,
-      r.form1Counted !== null ? r.form1Counted.toFixed(2) : 'N/A',
+      r.form1Counted != null && Number.isFinite(Number(r.form1Counted))
+        ? Number(r.form1Counted).toFixed(2)
+        : 'N/A',
     ]);
 
     const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
@@ -1905,20 +2057,36 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
               <Lock className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center space-x-2">
-                <span className="text-emerald-300 font-black text-sm">Business Day Closed & Locked (Z-Report Finalized)</span>
+              <div className="flex items-center flex-wrap gap-2">
+                <span className="text-emerald-300 font-black text-sm">Business Day Closed &amp; Locked (Z-Report Finalized)</span>
+                {closedDay?.zReportNumber && (
+                  <span className="text-[10px] bg-indigo-500/30 text-indigo-200 font-mono px-2 py-0.5 rounded-full font-bold">
+                    {closedDay.zReportNumber}
+                  </span>
+                )}
                 <span className="text-[10px] bg-emerald-500/30 text-emerald-200 font-mono px-2 py-0.5 rounded-full font-bold">
                   {closedDay?.id}
                 </span>
               </div>
               <p className="text-xs text-slate-300 mt-0.5">
-                Authorized by <strong className="text-white">{closedDay?.closedBySupervisorName}</strong> (Supervisor) &{' '}
+                Authorized by <strong className="text-white">{closedDay?.closedBySupervisorName}</strong> (Supervisor) &amp;{' '}
                 <strong className="text-white">{closedDay?.closedByManagerName}</strong> (Manager) at{' '}
-                {closedDay?.closedAt ? new Date(closedDay.closedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'EOD'}. Next trading day sales are unlocked.
+                {closedDay?.closedAt ? new Date(closedDay.closedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'EOD'}.
+                Active Trading Day rolled to <strong className="text-emerald-300 font-mono">{activeBusinessDate}</strong>.
               </p>
             </div>
           </div>
-          <div className="flex items-center space-x-2 shrink-0">
+          <div className="flex items-center flex-wrap gap-2 shrink-0">
+            {date !== activeBusinessDate && (
+              <button
+                type="button"
+                onClick={() => setDate(activeBusinessDate)}
+                className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md transition flex items-center space-x-1.5"
+              >
+                <ArrowRight className="w-3.5 h-3.5" />
+                <span>Open {activeBusinessDate}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -1930,6 +2098,21 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
               <FileSpreadsheet className="w-3.5 h-3.5" />
               <span>View Z-Report Slip</span>
             </button>
+            {isOwnerOrAdminRole && (
+              <button
+                type="button"
+                onClick={() => {
+                  setReopenError(null);
+                  setReopenPin('');
+                  setReopenReason('');
+                  setShowReopenModal(true);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-rose-950/80 hover:bg-rose-900 text-rose-200 border border-rose-500/40 font-bold text-xs transition flex items-center space-x-1.5"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reopen Day</span>
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -2597,8 +2780,8 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
                   <Coins className="w-4 h-4 text-emerald-400" />
                 </div>
                 <div className="text-2xl font-black font-mono-num text-emerald-400">
-                  {summaryTotals.totalPhysicalCount !== null
-                    ? `$${summaryTotals.totalPhysicalCount.toFixed(2)}`
+                  {summaryTotals.totalPhysicalCount != null && Number.isFinite(Number(summaryTotals.totalPhysicalCount))
+                    ? `$${Number(summaryTotals.totalPhysicalCount).toFixed(2)}`
                     : '$0.00'}
                 </div>
                 <div className="text-[11px] text-slate-400">
@@ -2949,16 +3132,16 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
                             </span>
                             {(row.directProcurements ?? 0) > 0 && (
                               <span className="text-[9px] text-amber-400 font-mono-num font-bold block">
-                                Direct Proc: -${row.directProcurements.toFixed(2)}
+                                Direct Proc: -${(Number(row.directProcurements) || 0).toFixed(2)}
                               </span>
                             )}
                           </td>
 
                           {/* 3. Physical Count Column */}
                           <td className="py-3 px-3.5 text-right">
-                            {row.actualCashCount !== null ? (
+                            {row.actualCashCount != null && Number.isFinite(Number(row.actualCashCount)) ? (
                               <span className="font-mono-num font-black text-sm text-emerald-300 block">
-                                ${row.actualCashCount.toFixed(2)}
+                                ${Number(row.actualCashCount).toFixed(2)}
                               </span>
                             ) : (
                               <span className="text-slate-500 text-[11px] italic block">
@@ -2974,16 +3157,16 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
                           <td className="py-3 px-3.5 text-center font-mono-num font-bold">
                             <span
                               className={`text-xs ${
-                                Math.abs(row.variance) < 0.01
+                                Math.abs(Number(row.variance) || 0) < 0.01
                                   ? 'text-emerald-400 font-bold'
-                                  : row.variance < 0
+                                  : (Number(row.variance) || 0) < 0
                                   ? 'text-rose-400 font-black'
                                   : 'text-orange-400 font-black'
                               }`}
                             >
-                              {row.variance >= 0
-                                ? `+$${row.variance.toFixed(2)}`
-                                : `-$${Math.abs(row.variance).toFixed(2)}`}
+                              {(Number(row.variance) || 0) >= 0
+                                ? `+$${(Number(row.variance) || 0).toFixed(2)}`
+                                : `-$${Math.abs(Number(row.variance) || 0).toFixed(2)}`}
                             </span>
                           </td>
 
@@ -3002,12 +3185,12 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
                               ) : isShortage ? (
                                 <span className="px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px] font-black flex items-center space-x-1">
                                   <AlertTriangle className="w-3 h-3 text-rose-400" />
-                                  <span>Shortage (-${Math.abs(row.variance).toFixed(2)})</span>
+                                  <span>Shortage (-${Math.abs(Number(row.variance) || 0).toFixed(2)})</span>
                                 </span>
                               ) : (
                                 <span className="px-2.5 py-1 rounded-full bg-orange-500/20 border border-orange-500/40 text-orange-300 text-[11px] font-black flex items-center space-x-1">
                                   <TrendingUp className="w-3 h-3 text-orange-400" />
-                                  <span>Over (+${row.variance.toFixed(2)})</span>
+                                  <span>Over (+${(Number(row.variance) || 0).toFixed(2)})</span>
                                 </span>
                               )}
                             </div>
@@ -3273,7 +3456,7 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
                         <div className="text-right">
                           <span className="text-[10px] text-slate-400 block">Expected Handover</span>
                           <span className="text-base font-black text-amber-400 font-mono">
-                            ${summary.expectedHandoverCash.toFixed(2)}
+                            ${(Number(summary?.expectedHandoverCash) || 0).toFixed(2)}
                           </span>
                         </div>
                       </div>
@@ -3281,23 +3464,23 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
                       <div className="space-y-1.5 text-xs">
                         <div className="flex justify-between">
                           <span className="text-slate-400">+ Own Cash Sales:</span>
-                          <span className="font-mono text-emerald-400 font-bold">+${summary.ownCashSales.toFixed(2)}</span>
+                          <span className="font-mono text-emerald-400 font-bold">+${(Number(summary?.ownCashSales) || 0).toFixed(2)}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-slate-400">+ Till Lifts Collected:</span>
-                          <span className="font-mono text-blue-400 font-bold">+${summary.tillLiftsCollected.toFixed(2)}</span>
+                          <span className="font-mono text-blue-400 font-bold">+${(Number(summary?.tillLiftsCollected) || 0).toFixed(2)}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-slate-400">- Expenses Paid from Cash:</span>
-                          <span className="font-mono text-rose-400 font-bold">-${summary.expensesPaidFromCash.toFixed(2)}</span>
+                          <span className="font-mono text-rose-400 font-bold">-${(Number(summary?.expensesPaidFromCash) || 0).toFixed(2)}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-slate-400">- GRV Payments Paid from Cash:</span>
-                          <span className="font-mono text-rose-400 font-bold">-${summary.grvPaymentsPaidFromCash.toFixed(2)}</span>
+                          <span className="font-mono text-rose-400 font-bold">-${(Number(summary?.grvPaymentsPaidFromCash) || 0).toFixed(2)}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-slate-400">- Owner Drawings / Safe:</span>
-                          <span className="font-mono text-purple-400 font-bold">-${summary.ownerDrawingsTaken.toFixed(2)}</span>
+                          <span className="font-mono text-purple-400 font-bold">-${(Number(summary?.ownerDrawingsTaken) || 0).toFixed(2)}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-slate-400">Shop Use (Non-Cash Meals):</span>
@@ -3504,7 +3687,7 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
                     </div>
                     <div className="text-right">
                       <span className="font-bold font-mono-num text-rose-400 text-sm">
-                        -${exp.amount.toFixed(2)}
+                        -${(Number(exp.amount) || 0).toFixed(2)}
                       </span>
                       <span className="block text-[10px] text-slate-500">{exp.paymentMethod}</span>
                     </div>
@@ -3598,27 +3781,36 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
       )}
 
       {/* Electronic Settlements Modal (EcoCash & ZiG Swipe Dual Verification) */}
-      {showElectronicModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-indigo-500/40 rounded-3xl p-6 max-w-lg w-full space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-9 h-9 rounded-xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center font-bold">
-                  <CreditCard className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-white text-base">Electronic Settlements & Bank Sweep</h3>
-                  <p className="text-xs text-slate-400">Verify EcoCash & ZiG settlements before EOD dual-custody bank transfer</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowElectronicModal(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-white bg-slate-800"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <AppModal
+        isOpen={showElectronicModal}
+        onClose={() => setShowElectronicModal(false)}
+        title="Electronic Settlements & Bank Sweep"
+        subtitle="Verify EcoCash & ZiG settlements before EOD dual-custody bank transfer"
+        headerIcon={<CreditCard className="w-5 h-5 text-indigo-400" />}
+        maxWidthClass="max-w-lg"
+        modalId="form4_electronic_settlements_modal"
+        panelClassName="border-indigo-500/40"
+        bodyClassName="p-5 sm:p-6"
+        footer={
+          <div className="flex justify-end space-x-2 w-full">
+            <button
+              type="button"
+              onClick={() => setShowElectronicModal(false)}
+              className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold hover:bg-slate-700"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveElectronicSettlement}
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:opacity-95 text-white text-xs font-bold shadow-md flex items-center space-x-1.5"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Confirm &amp; Credit Dual Custody</span>
+            </button>
+          </div>
+        }
+      >
 
             <div className="space-y-4 text-xs">
               {/* EcoCash Verification Box (Dual Currency: Base USD + Original EcoCash) */}
@@ -3777,54 +3969,20 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
               </div>
             </div>
 
-            <div className="flex justify-end space-x-2 pt-2 border-t border-slate-800">
-              <button
-                type="button"
-                onClick={() => setShowElectronicModal(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold hover:bg-slate-700"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveElectronicSettlement}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:opacity-95 text-white text-xs font-bold shadow-md flex items-center space-x-1.5"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Confirm &amp; Credit Dual Custody</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      </AppModal>
 
       {/* End of Day (Z-Report) Wizard & Closure Modal */}
-      {showEodWizardModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
-          <div className="bg-slate-900 border border-emerald-500/40 rounded-3xl max-w-2xl w-full shadow-2xl flex flex-col max-h-[92vh] overflow-hidden">
-            {/* Modal Header */}
-            <div className="p-5 border-b border-slate-800 flex items-center justify-between bg-slate-950/80">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 to-indigo-600 flex items-center justify-center text-white shadow-md">
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-black text-white text-base">End-of-Day (Z-Report) Closure</h3>
-                  <div className="flex items-center space-x-2 text-xs text-slate-400">
-                    <span>Date: <strong className="text-white font-mono">{date}</strong></span>
-                    <span>•</span>
-                    <span>Branch: <strong className="text-white">{currentUser?.branchName || 'Main Store'}</strong></span>
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowEodWizardModal(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-white bg-slate-800"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <AppModal
+        isOpen={showEodWizardModal}
+        onClose={() => setShowEodWizardModal(false)}
+        title="End-of-Day (Z-Report) Closure"
+        subtitle={`Date: ${date} • Branch: ${currentUser?.branchName || 'Main Store'}`}
+        headerIcon={<ShieldCheck className="w-5 h-5 text-emerald-400" />}
+        maxWidthClass="max-w-2xl"
+        modalId="form4_eod_wizard_modal"
+        panelClassName="border-emerald-500/40"
+        bodyClassName="p-0 flex flex-col"
+      >
 
             {/* Stepper Tabs */}
             <div className="px-5 py-2.5 bg-slate-950/40 border-b border-slate-800 flex items-center justify-between text-xs">
@@ -3882,67 +4040,121 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
 
                     {/* Control 2: Till Cash Physical Counts */}
                     <div className={`p-3.5 rounded-2xl border flex items-center justify-between ${
-                      summaryTotals.totalPhysicalCount !== null
+                      preCloseReadiness.uncountedActiveCashiers.length === 0
                         ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-200'
-                        : 'bg-amber-950/30 border-amber-500/40 text-amber-200'
+                        : 'bg-amber-950/40 border-amber-500/40 text-amber-200'
                     }`}>
                       <div className="flex items-center space-x-3">
-                        <Coins className="w-5 h-5 text-emerald-400 shrink-0" />
+                        <Coins className={`w-5 h-5 shrink-0 ${preCloseReadiness.uncountedActiveCashiers.length === 0 ? 'text-emerald-400' : 'text-amber-400'}`} />
                         <div>
                           <div className="font-bold text-white text-xs">Physical Till Drawer Counts (Form 1)</div>
                           <div className="text-[11px] text-slate-300">
-                            Counted: ${summaryTotals.totalPhysicalCount !== null ? summaryTotals.totalPhysicalCount.toFixed(2) : '0.00'} | Variance: ${summaryTotals.totalVariance.toFixed(2)}
+                            Counted: ${summaryTotals.totalPhysicalCount != null && Number.isFinite(Number(summaryTotals.totalPhysicalCount)) ? Number(summaryTotals.totalPhysicalCount).toFixed(2) : '0.00'} | Variance: ${(Number(summaryTotals.totalVariance) || 0).toFixed(2)}
+                            {preCloseReadiness.uncountedActiveCashiers.length > 0 && (
+                              <span className="block text-amber-300 font-semibold mt-0.5">
+                                Uncounted active tills: {preCloseReadiness.uncountedActiveCashiers.map((c) => c.staffName).join(', ')}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
-                      <span className="font-mono font-bold text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
-                        {summaryTotals.totalPhysicalCount !== null ? 'Count Recorded' : 'Needs Review'}
+                      <span className={`font-mono font-bold text-xs px-2 py-0.5 rounded-full ${
+                        preCloseReadiness.uncountedActiveCashiers.length === 0
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : 'bg-amber-500/30 text-amber-200'
+                      }`}>
+                        {preCloseReadiness.uncountedActiveCashiers.length === 0
+                          ? 'All Tills Counted'
+                          : `${preCloseReadiness.uncountedActiveCashiers.length} Uncounted`}
                       </span>
                     </div>
 
                     {/* Control 3: Electronic Settlements */}
                     <div className={`p-3.5 rounded-2xl border flex items-center justify-between ${
-                      isElectronicSettled || (summaryTotals.totalEcocashSales === 0 && summaryTotals.totalZigSales === 0)
+                      preCloseReadiness.unverifiedMobileCount === 0 && (isElectronicSettled || (summaryTotals.totalEcocashSales === 0 && summaryTotals.totalZigSales === 0))
                         ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-200'
+                        : preCloseReadiness.unverifiedMobileCount > 0
+                        ? 'bg-rose-950/40 border-rose-500/40 text-rose-200'
                         : 'bg-indigo-950/30 border-indigo-500/40 text-indigo-200'
                     }`}>
                       <div className="flex items-center space-x-3">
                         <CreditCard className="w-5 h-5 text-indigo-400 shrink-0" />
                         <div>
-                          <div className="font-bold text-white text-xs">Mobile Money & Electronic Settlement</div>
+                          <div className="font-bold text-white text-xs">Mobile Money &amp; Electronic Settlement</div>
                           <div className="text-[11px] text-slate-300 font-mono">
                             EcoCash: ${summaryTotals.totalEcocashSales.toFixed(2)} ({(dayNativeElectronicTotals.ecocashNative || Math.round(summaryTotals.totalEcocashSales * ecocashFxRate * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })} EcoCash) · ZiG: ${summaryTotals.totalZigSales.toFixed(2)} ({(dayNativeElectronicTotals.zigNative || Math.round(summaryTotals.totalZigSales * zigFxRate * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })} ZiG)
                           </div>
                         </div>
                       </div>
-                      <span className="font-mono font-bold text-xs px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300">
-                        {isElectronicSettled ? 'Settled & Verified' : 'Ready for Sweep'}
+                      <span className={`font-mono font-bold text-xs px-2 py-0.5 rounded-full ${
+                        preCloseReadiness.unverifiedMobileCount > 0
+                          ? 'bg-rose-500/30 text-rose-200'
+                          : 'bg-indigo-500/20 text-indigo-300'
+                      }`}>
+                        {preCloseReadiness.unverifiedMobileCount > 0
+                          ? `${preCloseReadiness.unverifiedMobileCount} Unverified POP`
+                          : isElectronicSettled
+                          ? 'Settled & Verified'
+                          : 'Ready for Sweep'}
                       </span>
                     </div>
 
                     {/* Control 4: Safe Vault Sweeps */}
-                    <div className="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 flex items-center justify-between text-slate-300">
+                    <div className={`p-3.5 rounded-2xl border flex items-center justify-between ${
+                      preCloseReadiness.unsweptSurplus <= 0
+                        ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-200'
+                        : 'bg-amber-950/40 border-amber-500/40 text-amber-200'
+                    }`}>
                       <div className="flex items-center space-x-3">
                         <Lock className="w-5 h-5 text-amber-400 shrink-0" />
                         <div>
                           <div className="font-bold text-white text-xs">Safe Vault Cash Sweep</div>
-                          <div className="text-[11px] text-slate-400">
-                            Surplus above retained float swept into Branch Safe vault
+                          <div className="text-[11px] text-slate-300">
+                            Surplus above retained float swept into Branch Safe vault &amp; next-day floats booked
                           </div>
                         </div>
                       </div>
-                      <span className="font-mono font-bold text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
-                        {totalAvailableSurplus > 0 ? `$${totalAvailableSurplus.toFixed(2)} available` : 'Completed / Zero Surplus'}
+                      <span className={`font-mono font-bold text-xs px-2 py-0.5 rounded-full ${
+                        preCloseReadiness.unsweptSurplus <= 0
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : 'bg-amber-500/30 text-amber-200'
+                      }`}>
+                        {preCloseReadiness.unsweptSurplus > 0 ? `$${preCloseReadiness.unsweptSurplus.toFixed(2)} unswept` : 'Swept / Zero Surplus'}
                       </span>
                     </div>
                   </div>
 
-                  {pendingApprovals.totalCount > 0 && (
-                    <div className="p-3 rounded-2xl bg-rose-950/60 border border-rose-500/40 text-rose-200 flex items-start space-x-2">
-                      <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                      <div className="text-[11px] leading-relaxed">
-                        <strong>Day Closure Blocker:</strong> You cannot run End of Day while {pendingApprovals.totalCount} cashier activity awaits supervisor authorization. Click below to review and approve/reject them.
+                  {preCloseReadiness.hasAnyGateFailure && (
+                    <div className="p-3.5 rounded-2xl bg-rose-950/60 border border-rose-500/40 text-rose-200 space-y-2.5">
+                      <div className="flex items-start space-x-2">
+                        <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                        <div className="text-[11px] leading-relaxed">
+                          <strong>Pre-Close Readiness Gate Active:</strong>{' '}
+                          Resolve pending approvals, uncounted active tills, or unswept surplus cash before locking {date}.
+                        </div>
                       </div>
+                      {isManagerOrOwnerRole && (
+                        <div className="pt-2 border-t border-rose-500/30 space-y-2">
+                          <label className="flex items-center space-x-2 cursor-pointer text-[11px] font-bold text-amber-200">
+                            <input
+                              type="checkbox"
+                              checked={allowPreCloseOverride}
+                              onChange={(e) => setAllowPreCloseOverride(e.target.checked)}
+                              className="rounded border-rose-400 bg-slate-900"
+                            />
+                            <span>Owner / Manager Audited Override (log reason and proceed)</span>
+                          </label>
+                          {allowPreCloseOverride && (
+                            <input
+                              type="text"
+                              value={preCloseOverrideReason}
+                              onChange={(e) => setPreCloseOverrideReason(e.target.value)}
+                              placeholder="Mandatory audit reason (min 5 chars, e.g. Cashier absent, safe sweep scheduled morning)..."
+                              className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-amber-500/50 text-white text-xs"
+                            />
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -4123,7 +4335,7 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
                           </div>
 
                           <div>
-                            <label className="block text-[11px] text-slate-400 mb-1">Staff Authorization PIN (Optional)</label>
+                            <label className="block text-[11px] text-slate-400 mb-1">Authorized Staff PIN *</label>
                             <input
                               type="password"
                               value={eodSupervisorPin}
@@ -4131,7 +4343,7 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
                                 setEodSupervisorPin(e.target.value);
                                 setEodErrorMessage(null);
                               }}
-                              placeholder="Enter your authorization PIN..."
+                              placeholder="Enter your staff PIN..."
                               className="w-full px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-white font-mono text-sm focus:ring-2 focus:ring-emerald-500"
                             />
                           </div>
@@ -4175,8 +4387,16 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
 
                   <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-left space-y-2 text-xs">
                     <div className="flex justify-between py-1 border-b border-slate-800/80">
+                      <span className="text-slate-400">Z-Report Number:</span>
+                      <span className="font-mono font-black text-indigo-300">{completedEodRecord?.zReportNumber || closedDay?.zReportNumber || 'Z-0001'}</span>
+                    </div>
+                    <div className="flex justify-between py-1 border-b border-slate-800/80">
                       <span className="text-slate-400">Closure Reference:</span>
                       <span className="font-mono font-bold text-white">{completedEodRecord?.id || closedDay?.id || `EOD-${date}`}</span>
+                    </div>
+                    <div className="flex justify-between py-1 border-b border-slate-800/80">
+                      <span className="text-slate-400">Active Trading Day Rolled To:</span>
+                      <span className="font-mono font-black text-emerald-400">{completedEodRecord?.nextBusinessDate || closedDay?.nextBusinessDate || addDaysToDateString(date, 1)}</span>
                     </div>
                     <div className="flex justify-between py-1 border-b border-slate-800/80">
                       <span className="text-slate-400">Closed At:</span>
@@ -4199,7 +4419,8 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
                   <div className="p-3 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 text-emerald-200 text-xs text-left flex items-start space-x-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                     <div>
-                      <strong>Automated Backup Dispatched:</strong> An encrypted EOD database snapshot was automatically saved to your downloads and synced to the Local Hub.
+                      <strong>Auto-Rolled &amp; Synced:</strong> Business day {date} is sealed, all devices on the Local Hub have rolled to{' '}
+                      <strong className="font-mono text-white">{completedEodRecord?.nextBusinessDate || closedDay?.nextBusinessDate || addDaysToDateString(date, 1)}</strong>, and an encrypted backup snapshot was downloaded.
                     </div>
                   </div>
                 </div>
@@ -4207,7 +4428,7 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
             </div>
 
             {/* Modal Footer */}
-            <div className="p-4 bg-slate-950 border-t border-slate-800 flex items-center justify-between">
+            <div className="p-4 bg-slate-950 border-t border-slate-800 flex items-center justify-between gap-2 flex-wrap">
               {eodStep === 1 && (
                 <>
                   <button
@@ -4217,26 +4438,28 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
                   >
                     Cancel
                   </button>
-                  {pendingApprovals.totalCount > 0 ? (
+                  <div className="flex items-center space-x-2">
+                    {pendingApprovals.totalCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowEodWizardModal(false);
+                          setShowApprovalsDrawer(true);
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs flex items-center space-x-1.5 shadow-md"
+                      >
+                        <span>Review {pendingApprovals.totalCount} Approvals</span>
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => {
-                        setShowEodWizardModal(false);
-                        setShowApprovalsDrawer(true);
-                      }}
-                      className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs flex items-center space-x-1.5 shadow-md"
-                    >
-                      <span>Review {pendingApprovals.totalCount} Authorizations First</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
+                      disabled={!canProceedEodStep1}
                       onClick={() => setEodStep(2)}
-                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center space-x-1.5 shadow-md"
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs flex items-center space-x-1.5 shadow-md"
                     >
-                      <span>Proceed to Z-Report Summary →</span>
+                      <span>{canProceedWithOverride && preCloseReadiness.hasAnyGateFailure ? 'Proceed with Audit Override →' : 'Proceed to Z-Report Summary →'}</span>
                     </button>
-                  )}
+                  </div>
                 </>
               )}
 
@@ -4290,75 +4513,136 @@ export const Form4Reconciliation: React.FC<Form4ReconciliationProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setShowEodWizardModal(false)}
+                      onClick={() => {
+                        const rolledDate = completedEodRecord?.nextBusinessDate || closedDay?.nextBusinessDate || addDaysToDateString(date, 1);
+                        setShowEodWizardModal(false);
+                        setDate(rolledDate);
+                      }}
                       className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md"
                     >
-                      Done
+                      Open {completedEodRecord?.nextBusinessDate || closedDay?.nextBusinessDate || addDaysToDateString(date, 1)}
                     </button>
                   </div>
                 </>
               )}
             </div>
+      </AppModal>
+
+      {/* Owner-Only Reopen Closed Business Day Modal */}
+      <AppModal
+        isOpen={showReopenModal}
+        onClose={() => setShowReopenModal(false)}
+        title={`Reopen Sealed Business Day (${date})`}
+        headerIcon={<RotateCcw className="w-4 h-4 text-rose-400" />}
+        maxWidthClass="max-w-md"
+        modalId="form4_reopen_day_modal"
+        panelClassName="border-rose-500/40"
+        bodyClassName="p-5 sm:p-6 space-y-4"
+        footer={
+          <div className="flex justify-end space-x-2 w-full">
+            <button
+              type="button"
+              onClick={() => setShowReopenModal(false)}
+              className="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold hover:bg-slate-700"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmReopenDay}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-md"
+            >
+              Confirm &amp; Reopen Day
+            </button>
           </div>
+        }
+      >
+        <p className="text-xs text-slate-300 leading-relaxed">
+          Reopening <strong className="text-white">{date}</strong> ({closedDay?.zReportNumber || closedDay?.id}) unlocks Forms 1–4 for corrections and reverts the active trading day until re-closed. Every reopen is permanently recorded in the Audit Log.
+        </p>
+        <div className="space-y-3">
+          <div>
+            <label className="block text-[11px] text-slate-400 mb-1">Owner / Admin PIN *</label>
+            <input
+              type="password"
+              value={reopenPin}
+              onChange={(e) => {
+                setReopenPin(e.target.value);
+                setReopenError(null);
+              }}
+              placeholder="Enter your Owner PIN..."
+              className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white font-mono text-xs focus:ring-2 focus:ring-rose-500"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] text-slate-400 mb-1">Mandatory Audit Reason *</label>
+            <input
+              type="text"
+              value={reopenReason}
+              onChange={(e) => {
+                setReopenReason(e.target.value);
+                setReopenError(null);
+              }}
+              placeholder="e.g. Missed late EcoCash receipt correction..."
+              className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white text-xs focus:ring-2 focus:ring-rose-500"
+            />
+          </div>
+          {reopenError && (
+            <div className="p-2.5 rounded-xl bg-rose-950/80 border border-rose-500/40 text-rose-300 text-xs font-bold">
+              {reopenError}
+            </div>
+          )}
         </div>
-      )}
+      </AppModal>
         </>
       )}
 
       {/* Form 4 Dedicated Password Configuration Modal */}
-      {showPasswordSetupModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-slate-900 border border-purple-500/40 rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <div className="w-8 h-8 rounded-xl bg-purple-600/20 text-purple-400 flex items-center justify-center font-bold">
-                  <KeyRound className="w-4 h-4" />
-                </div>
-                <h3 className="font-bold text-white text-sm">Form 4 Audit Password</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowPasswordSetupModal(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-xs text-slate-400">
-              Set a dedicated password for End-of-Day Shift Balancing (Z-Report). Leave empty to allow any authorized manager to unlock via PIN.
-            </p>
-            <div>
-              <input
-                type="password"
-                value={newPasswordInput}
-                onChange={(e) => setNewPasswordInput(e.target.value)}
-                placeholder="Enter new audit password..."
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white text-xs focus:ring-2 focus:ring-purple-500"
-              />
-            </div>
-            <div className="flex justify-end space-x-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowPasswordSetupModal(false)}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  saveCompanyBranchSettings({ form4AuditPassword: newPasswordInput.trim() });
-                  setShowPasswordSetupModal(false);
-                  alert('Form 4 Audit Password updated successfully!');
-                }}
-                className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold"
-              >
-                Save Password
-              </button>
-            </div>
+      <AppModal
+        isOpen={showPasswordSetupModal}
+        onClose={() => setShowPasswordSetupModal(false)}
+        title="Form 4 Audit Password"
+        headerIcon={<KeyRound className="w-4 h-4 text-purple-400" />}
+        maxWidthClass="max-w-sm"
+        modalId="form4_audit_password_modal"
+        panelClassName="border-purple-500/40"
+        bodyClassName="p-5 sm:p-6 space-y-4"
+        footer={
+          <div className="flex justify-end space-x-2 w-full">
+            <button
+              type="button"
+              onClick={() => setShowPasswordSetupModal(false)}
+              className="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                saveCompanyBranchSettings({ form4AuditPassword: newPasswordInput.trim() });
+                setShowPasswordSetupModal(false);
+                alert('Form 4 Audit Password updated successfully!');
+              }}
+              className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold"
+            >
+              Save Password
+            </button>
           </div>
+        }
+      >
+        <p className="text-xs text-slate-400">
+          Set a dedicated password for End-of-Day Shift Balancing (Z-Report). Leave empty to allow any authorized manager to unlock via PIN.
+        </p>
+        <div>
+          <input
+            type="password"
+            value={newPasswordInput}
+            onChange={(e) => setNewPasswordInput(e.target.value)}
+            placeholder="Enter new audit password..."
+            className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white text-xs focus:ring-2 focus:ring-purple-500"
+          />
         </div>
-      )}
+      </AppModal>
     </div>
   );
 };

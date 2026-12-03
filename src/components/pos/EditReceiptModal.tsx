@@ -14,6 +14,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { SaleInvoice, Salesperson, PaymentMethod } from '../../types';
+import { AppModal } from '../ui/AppModal';
 
 interface EditReceiptModalProps {
   isOpen: boolean;
@@ -52,6 +53,7 @@ export const EditReceiptModal: React.FC<EditReceiptModalProps> = ({
   const [notes, setNotes] = useState(invoice.notes || '');
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState(false);
+  const [itemError, setItemError] = useState<string | null>(null);
 
   // Editable items
   const [items, setItems] = useState<any[]>(() => {
@@ -87,9 +89,12 @@ export const EditReceiptModal: React.FC<EditReceiptModalProps> = ({
 
   const handleRemoveItem = (idx: number) => {
     if (items.length <= 1) {
-      alert('A receipt must have at least one line item. If you want to cancel the entire sale, please use Void instead.');
+      setItemError(
+        'A receipt must have at least one line item. If you want to cancel the entire sale, please use Void instead.'
+      );
       return;
     }
+    setItemError(null);
     setItems((prev) => prev.filter((_, i) => i !== idx));
   };
 
@@ -124,36 +129,21 @@ export const EditReceiptModal: React.FC<EditReceiptModalProps> = ({
   const staffName = authorizedBy ? `${authorizedBy.role} ${authorizedBy.name}` : `${currentUser?.role || 'Staff'} ${currentUser?.name || ''}`;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
-      <div className="bg-slate-900 border border-slate-700/80 rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl text-white max-h-[92vh] overflow-y-auto space-y-5">
-        {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center shrink-0">
-              <Receipt className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <h3 className="text-base sm:text-lg font-black text-white">
-                  Edit Receipt #{invoice.id}
-                </h3>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-mono font-bold border border-amber-500/30">
-                  Audit Logged
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Authorized editor: <strong className="text-slate-200">{staffName}</strong> • Orig. Date: {invoice.date || invoice.timestamp}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      modalId="edit_receipt_modal"
+      maxWidthClass="max-w-2xl"
+      title={`Edit Receipt #${invoice.id}`}
+      headerMeta={`Audit Logged • Authorized editor: ${staffName}`}
+      subtitle={`Orig. Date: ${invoice.date || invoice.timestamp}`}
+      headerIcon={
+        <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center shrink-0">
+          <Receipt className="w-5 h-5" />
         </div>
+      }
+      bodyClassName="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-5"
+    >
 
         {/* Security / Audit Alert Banner */}
         <div className="bg-amber-950/40 border border-amber-500/30 rounded-2xl p-3 flex items-start space-x-2.5 text-xs text-amber-200">
@@ -239,6 +229,13 @@ export const EditReceiptModal: React.FC<EditReceiptModalProps> = ({
               </div>
               <span className="text-[10px] text-slate-500 font-mono">Edit Qty or Price per item</span>
             </div>
+
+            {itemError && (
+              <div className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-500/40 text-rose-200 text-xs flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <span>{itemError}</span>
+              </div>
+            )}
 
             <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
               {items.map((it, idx) => (
@@ -378,7 +375,6 @@ export const EditReceiptModal: React.FC<EditReceiptModalProps> = ({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </AppModal>
   );
 };

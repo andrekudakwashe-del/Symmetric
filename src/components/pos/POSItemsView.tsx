@@ -4,6 +4,7 @@ import { FractionalWeightModal } from './FractionalWeightModal';
 import { QuickAddProductModal } from './QuickAddProductModal';
 import { ProductGestureCard } from './ProductGestureCard';
 import { ProductGestureListRow } from './ProductGestureListRow';
+import { AppModal } from '../ui/AppModal';
 import {
   Menu,
   LayoutGrid,
@@ -535,48 +536,53 @@ export const POSItemsView: React.FC<POSItemsViewProps> = ({
       )}
 
       {/* Remove Item from Sale Confirmation Modal (Triggered by 2-Second Long Hold) */}
-      {removeConfirmProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white rounded-3xl p-5 max-w-sm w-full shadow-2xl border border-slate-100 space-y-4 text-center animate-scaleUp">
-            <div className="w-13 h-13 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto shadow-inner">
-              <Trash2 className="w-7 h-7" />
-            </div>
-            <div>
-              <h3 className="text-base font-black text-slate-900">Remove from Sale Cart?</h3>
-              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                Are you sure you want to remove{' '}
-                <strong className="text-slate-900 font-black">
-                  {cartMap.get(removeConfirmProduct.id) || 1}x {removeConfirmProduct.name}
-                </strong>{' '}
-                from the current sale cart?
-              </p>
-            </div>
-            <div className="flex items-center space-x-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setRemoveConfirmProduct(null)}
-                className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
+      <AppModal
+        isOpen={Boolean(removeConfirmProduct)}
+        onClose={() => setRemoveConfirmProduct(null)}
+        title="Remove from Sale Cart?"
+        headerIcon={<Trash2 className="w-5 h-5 text-rose-600" />}
+        theme="light"
+        maxWidthClass="max-w-sm"
+        modalId="pos_items_remove_confirm_modal"
+        bodyClassName="p-5 text-center space-y-3"
+        footer={
+          <div className="flex items-center space-x-2 w-full">
+            <button
+              type="button"
+              onClick={() => setRemoveConfirmProduct(null)}
+              className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (removeConfirmProduct) {
                   if (onRemoveItem) {
                     onRemoveItem(removeConfirmProduct.id);
                   } else {
                     onRemoveOneFromCart(removeConfirmProduct);
                   }
-                  setRemoveConfirmProduct(null);
-                }}
-                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md transition active:scale-95"
-              >
-                Remove Item
-              </button>
-            </div>
+                }
+                setRemoveConfirmProduct(null);
+              }}
+              className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md transition active:scale-95"
+            >
+              Remove Item
+            </button>
           </div>
-        </div>
-      )}
+        }
+      >
+        {removeConfirmProduct && (
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Are you sure you want to remove{' '}
+            <strong className="text-slate-900 font-black">
+              {cartMap.get(removeConfirmProduct.id) || 1}x {removeConfirmProduct.name}
+            </strong>{' '}
+            from the current sale cart?
+          </p>
+        )}
+      </AppModal>
 
       {/* Fractional / Weight Factor Input Modal */}
       {fractionalModalProduct && (

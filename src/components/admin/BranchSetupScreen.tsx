@@ -29,6 +29,7 @@ import {
 import { persistentSyncEngine } from '../../services/persistentSyncEngine';
 import { checkBranchLimit } from '../../services/packageService';
 import { PackageLimitModal } from '../common/PackageLimitModal';
+import { AppModal } from '../ui/AppModal';
 import {
   getBranches,
   saveBranch,
@@ -872,19 +873,22 @@ export const BranchSetupScreen: React.FC<BranchSetupScreenProps> = ({
       </div>
 
       {/* 5. Delete Confirmation Dialog */}
-      {confirmDeleteId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-3xl w-full max-w-sm p-5 space-y-4 shadow-2xl border border-slate-200 text-center">
-            <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
-              <ShieldAlert className="w-6 h-6" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-base font-black text-slate-900">Delete Branch Partition?</h3>
-              <p className="text-xs text-slate-500">
-                Are you sure you want to delete this branch? Existing sales will remain archived in the monthly spreadsheet.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 pt-2">
+      <AppModal
+        isOpen={!!confirmDeleteId}
+        onClose={() => setConfirmDeleteId(null)}
+        title="Delete Branch Partition?"
+        subtitle="Existing sales will remain archived in the monthly spreadsheet."
+        headerIcon={
+          <div className="w-9 h-9 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center">
+            <ShieldAlert className="w-5 h-5" />
+          </div>
+        }
+        theme="light"
+        maxWidthClass="max-w-sm"
+        modalId="branch_setup_delete_confirm"
+        footer={
+          confirmDeleteId ? (
+            <div className="flex items-center gap-2 w-full">
               <button
                 type="button"
                 onClick={() => setConfirmDeleteId(null)}
@@ -900,31 +904,29 @@ export const BranchSetupScreen: React.FC<BranchSetupScreenProps> = ({
                 Delete
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          ) : undefined
+        }
+      >
+        <p className="text-xs text-slate-600 text-center">
+          Are you sure you want to delete this branch? Existing sales will remain archived in the monthly spreadsheet.
+        </p>
+      </AppModal>
 
       {/* 6. Add / Edit Branch Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl p-5 space-y-4 text-slate-900 border border-slate-200">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <div className="flex items-center space-x-2">
-                <div className="w-9 h-9 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md">
-                  <Building2 className="w-5 h-5" />
-                </div>
-                <h3 className="text-base font-black text-slate-900">
-                  {editingBranch ? `Edit Branch: ${editingBranch.name}` : 'Create New Branch Partition'}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="p-1.5 rounded-full text-slate-400 hover:text-slate-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      <AppModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={editingBranch ? `Edit Branch: ${editingBranch.name}` : 'Create New Branch Partition'}
+        headerIcon={
+          <div className="w-9 h-9 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md">
+            <Building2 className="w-5 h-5" />
+          </div>
+        }
+        theme="light"
+        maxWidthClass="max-w-md"
+        modalId="branch_setup_editor"
+      >
+            <div className="space-y-4">
 
             {formError && (
               <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center space-x-2">
@@ -1166,42 +1168,64 @@ export const BranchSetupScreen: React.FC<BranchSetupScreenProps> = ({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+            </div>
+      </AppModal>
 
       {/* 7. Dedicated Branch Team Setup Modal */}
-      {isTeamModalOpen && selectedBranchForTeam && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-3xl w-full max-w-xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden text-slate-900 border border-slate-200">
-            {/* Modal Header */}
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md">
-                  <Users className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-base font-black text-slate-900">
-                      Team Setup: {selectedBranchForTeam.name}
-                    </h3>
-                    <span className="px-2 py-0.5 rounded-md bg-slate-900 text-amber-300 font-mono text-[10px] font-black">
-                      {selectedBranchForTeam.code || 'BR-01'}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    Assign staff to this branch partition and define their explicit local role
-                  </p>
-                </div>
+      <AppModal
+        isOpen={isTeamModalOpen && !!selectedBranchForTeam}
+        onClose={() => setIsTeamModalOpen(false)}
+        title={selectedBranchForTeam ? `Team Setup: ${selectedBranchForTeam.name}` : 'Team Setup'}
+        subtitle="Assign staff to this branch partition and define their explicit local role"
+        headerIcon={
+          <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md">
+            <Users className="w-5 h-5" />
+          </div>
+        }
+        headerMeta={
+          selectedBranchForTeam ? (
+            <span className="px-2 py-0.5 rounded-md bg-slate-900 text-amber-300 font-mono text-[10px] font-black">
+              {selectedBranchForTeam.code || 'BR-01'}
+            </span>
+          ) : undefined
+        }
+        theme="light"
+        maxWidthClass="max-w-xl"
+        bodyClassName="p-0"
+        modalId="branch_setup_team_modal"
+        footer={
+          selectedBranchForTeam ? (
+            <div className="flex items-center justify-between w-full gap-2 flex-wrap">
+              <div className="text-xs text-slate-500 font-medium">
+                <span className="font-bold text-slate-800">
+                  {Object.values(teamAssignments).filter((c: any) => c?.assigned).length}
+                </span>{' '}
+                of {staffList.length} staff members assigned to {selectedBranchForTeam.name}
               </div>
-              <button
-                type="button"
-                onClick={() => setIsTeamModalOpen(false)}
-                className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsTeamModalOpen(false)}
+                  className="py-2.5 px-4 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveTeamSetup}
+                  className="py-2.5 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>Save Team Setup</span>
+                </button>
+              </div>
             </div>
+          ) : undefined
+        }
+      >
+        {selectedBranchForTeam && (
+          <div>
 
             {/* Explanatory Policy Callout */}
             <div className="p-4 bg-indigo-50/60 border-b border-indigo-100 flex items-start gap-2.5">
@@ -1393,37 +1417,9 @@ export const BranchSetupScreen: React.FC<BranchSetupScreenProps> = ({
                   </button>
                 )}
             </div>
-
-            {/* Footer */}
-            <div className="p-4 border-t border-slate-100 flex items-center justify-between bg-slate-50/50">
-              <div className="text-xs text-slate-500 font-medium">
-                <span className="font-bold text-slate-800">
-                  {Object.values(teamAssignments).filter((c: any) => c?.assigned).length}
-                </span>{' '}
-                of {staffList.length} staff members assigned to {selectedBranchForTeam.name}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsTeamModalOpen(false)}
-                  className="py-2.5 px-4 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveTeamSetup}
-                  className="py-2.5 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5"
-                >
-                  <Check className="w-4 h-4" />
-                  <span>Save Team Setup</span>
-                </button>
-              </div>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </AppModal>
 
       {/* Package Limit Enforcement Modal */}
       <PackageLimitModal

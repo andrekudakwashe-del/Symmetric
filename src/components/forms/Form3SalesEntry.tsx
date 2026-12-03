@@ -4,6 +4,7 @@ import { Form3CustomerChange } from './Form3CustomerChange';
 
 interface Form3SalesEntryProps {
   currentUser: Salesperson;
+  initialDate?: string | null;
   preselectedCustomer?: Customer | string | null;
   onNavigateToCashLog?: () => void;
   onNavigateToHome?: () => void;
@@ -12,6 +13,7 @@ interface Form3SalesEntryProps {
 
 export const Form3SalesEntry: React.FC<Form3SalesEntryProps> = ({
   currentUser,
+  initialDate = null,
   preselectedCustomer = null,
   onNavigateToCashLog,
   onNavigateToHome,
@@ -20,6 +22,7 @@ export const Form3SalesEntry: React.FC<Form3SalesEntryProps> = ({
   return (
     <Form3CustomerChange
       currentUser={currentUser}
+      initialDate={initialDate}
       preselectedCustomer={preselectedCustomer}
       onNavigateToCashLog={onNavigateToCashLog}
       onNavigateToHome={onNavigateToHome}

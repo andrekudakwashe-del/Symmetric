@@ -52,6 +52,7 @@ const BackendAdapterHub = lazyWithRetry(
 import { getPackages, assignCompanyPackage } from '../../services/packageService';
 import { fetchWithTimeout, pingGasDeployment } from '../../services/sync/gasTransport';
 import { CODE_GS_TEMPLATE } from '../../services/codeGsTemplate';
+import { AppModal } from '../ui/AppModal';
 import {
   getCompanies,
   saveCompany,
@@ -563,29 +564,36 @@ function setupMasterSheets() {
 
   if (currentUser && !isSuperAdmin) {
     return (
-      <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md animate-fadeIn">
-        <div className="bg-slate-900 border border-red-500/40 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl text-center space-y-4">
-          <div className="w-16 h-16 rounded-3xl bg-red-500/10 border border-red-500/30 text-red-400 flex items-center justify-center mx-auto text-3xl">
-            🛡️
-          </div>
-          <h2 className="text-xl font-black text-white">Access Denied</h2>
-          <p className="text-xs text-slate-400 leading-relaxed">
-            The SaaS Multi-Tenant Management Console is strictly reserved for the Platform Super Administrator (<strong className="text-amber-400">Andre Kudakwashe</strong>).
-          </p>
-          <div className="p-3 bg-slate-950/70 rounded-xl border border-slate-800 text-[11px] text-slate-400 font-mono text-left space-y-1">
-            <div>Current User: <span className="text-slate-200">{currentUser?.name || 'Unknown'}</span></div>
-            <div>Role: <span className="text-amber-400">{currentUser?.role || 'None'}</span></div>
-            <div>Email: <span className="text-slate-300">{currentUser?.email || 'None'}</span></div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold transition cursor-pointer"
-          >
-            Close &amp; Return to Terminal
-          </button>
+      <AppModal
+        isOpen={true}
+        onClose={onClose}
+        title="Access Denied"
+        subtitle="Platform Super Administrator Only"
+        maxWidthClass="max-w-md"
+        zIndexClass="z-[60]"
+        panelClassName="border-red-500/40"
+        bodyClassName="flex-1 min-h-0 overflow-y-auto p-6 sm:p-8 text-center space-y-4"
+      >
+        <div className="w-16 h-16 rounded-3xl bg-red-500/10 border border-red-500/30 text-red-400 flex items-center justify-center mx-auto text-3xl">
+          🛡️
         </div>
-      </div>
+        <h2 className="text-xl font-black text-white">Access Denied</h2>
+        <p className="text-xs text-slate-400 leading-relaxed">
+          The SaaS Multi-Tenant Management Console is strictly reserved for the Platform Super Administrator (<strong className="text-amber-400">Andre Kudakwashe</strong>).
+        </p>
+        <div className="p-3 bg-slate-950/70 rounded-xl border border-slate-800 text-[11px] text-slate-400 font-mono text-left space-y-1">
+          <div>Current User: <span className="text-slate-200">{currentUser?.name || 'Unknown'}</span></div>
+          <div>Role: <span className="text-amber-400">{currentUser?.role || 'None'}</span></div>
+          <div>Email: <span className="text-slate-300">{currentUser?.email || 'None'}</span></div>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold transition cursor-pointer"
+        >
+          Close &amp; Return to Terminal
+        </button>
+      </AppModal>
     );
   }
 
@@ -976,46 +984,47 @@ function setupMasterSheets() {
   });
 
   return (
-    <div className="fixed inset-0 z-[60] bg-slate-950/95 sm:backdrop-blur-md flex flex-col p-0 sm:p-3 md:p-4 overflow-hidden">
-      <div className="bg-slate-900 sm:border sm:border-slate-800 sm:rounded-3xl w-full max-w-6xl h-full sm:h-[96vh] mx-auto flex flex-col shadow-2xl overflow-hidden animate-fadeIn">
-        {/* Pinned Header - Always Visible on Mobile, PWA & Desktop */}
-        <div className="flex items-center justify-between border-b border-slate-800 p-3 sm:p-4 bg-slate-900 shrink-0 z-20 sticky top-0 shadow-md">
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0">
-              <Crown className="w-5 h-5 sm:w-6 sm:h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-black text-white leading-tight">Super Admin SaaS Panel</h2>
-                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] sm:text-[11px] font-bold border border-amber-500/30">
-                  Master: Andre Kudakwashe
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400 hidden sm:block">
-                Manage 14-Day Free Trials, Confirm Payments, Generate Offline Keys &amp; Sharded Databases
-              </p>
-            </div>
+    <>
+      <AppModal
+        isOpen={isOpen}
+        onClose={onClose}
+        title="Super Admin SaaS Panel"
+        headerMeta="Master: Andre Kudakwashe"
+        subtitle="Manage 14-Day Free Trials, Confirm Payments, Generate Offline Keys & Sharded Databases"
+        headerIcon={
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-lg shadow-amber-500/20">
+            <Crown className="w-5 h-5" />
           </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIsAddCompanyModalOpen(true)}
-              className="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-md shadow-amber-500/20 cursor-pointer active:scale-95 transition shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>New Tenant</span>
-            </button>
+        }
+        headerActions={
+          <button
+            type="button"
+            onClick={() => setIsAddCompanyModalOpen(true)}
+            className="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-md shadow-amber-500/20 cursor-pointer active:scale-95 transition shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>New Tenant</span>
+          </button>
+        }
+        maxWidthClass="max-w-6xl"
+        zIndexClass="z-[60]"
+        panelClassName="h-full sm:h-[96vh]"
+        bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
+        footer={
+          <div className="flex items-center justify-between text-xs text-slate-400">
+            <span>
+              Showing <strong className="text-white">{filteredCompanies.length}</strong> of <strong className="text-white">{companies.length}</strong> tenant accounts
+            </span>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 sm:p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition"
-              title="Close panel"
+              className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold cursor-pointer transition"
             >
-              <X className="w-5 h-5" />
+              Close
             </button>
           </div>
-        </div>
+        }
+      >
 
         {/* Navigation Tabs for Super Admin Hub */}
         <div className="flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-slate-950/70 border-b border-slate-800/80 overflow-x-auto no-scrollbar shrink-0">
@@ -2216,38 +2225,21 @@ function setupMasterSheets() {
           )}
         </div>
 
-        {/* Modal Footer */}
-        <div className="flex items-center justify-between border-t border-slate-800 p-3 sm:px-5 sm:py-3 bg-slate-900 text-xs text-slate-400 shrink-0">
-          <span>
-            Showing <strong className="text-white">{filteredCompanies.length}</strong> of <strong className="text-white">{companies.length}</strong> tenant accounts
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold cursor-pointer transition"
-          >
-            Close
-          </button>
-        </div>
-      </div>
+      </AppModal>
 
       {/* Payment Confirmation Modal */}
       {selectedCompanyForPayment && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-emerald-500/30 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-fadeIn">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <CreditCard className="w-5 h-5 text-emerald-400" />
-                Confirm Payment &amp; Activate License
-              </h3>
-              <button
-                type="button"
-                onClick={() => setSelectedCompanyForPayment(null)}
-                className="text-slate-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => setSelectedCompanyForPayment(null)}
+          title="Confirm Payment & Activate License"
+          subtitle={selectedCompanyForPayment.company_name}
+          headerIcon={<CreditCard className="w-5 h-5 text-emerald-400" />}
+          maxWidthClass="max-w-md"
+          zIndexClass="z-[70]"
+          panelClassName="border-emerald-500/30"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+        >
 
             <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 text-xs">
               <p className="font-bold text-white text-sm">{selectedCompanyForPayment.company_name}</p>
@@ -2325,27 +2317,26 @@ function setupMasterSheets() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </AppModal>
       )}
 
       {/* Add Tenant Modal */}
       {isAddCompanyModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-fadeIn">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <Crown className="w-5 h-5 text-amber-400" />
-                Register New SaaS Tenant
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsAddCompanyModalOpen(false)}
-                className="text-slate-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => {
+            if (!isCreatingCompany) {
+              setCreateCompanyError(null);
+              setIsAddCompanyModalOpen(false);
+            }
+          }}
+          closeOnBackdrop={!isCreatingCompany}
+          title="Register New SaaS Tenant"
+          headerIcon={<Crown className="w-5 h-5 text-amber-400" />}
+          maxWidthClass="max-w-md"
+          zIndexClass="z-[70]"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+        >
 
             <form onSubmit={handleCreateCompany} className="space-y-3">
               <div>
@@ -2462,30 +2453,22 @@ function setupMasterSheets() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </AppModal>
       )}
 
       {/* Link Dedicated Google Sheet Modal */}
       {linkingSheetCompany && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-700 rounded-3xl p-5 sm:p-6 w-full max-w-lg shadow-2xl space-y-4 text-slate-100">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center space-x-2">
-                <FileSpreadsheet className="w-5 h-5 text-indigo-400" />
-                <div>
-                  <h3 className="font-bold text-sm text-white">Link Dedicated Google Sheet</h3>
-                  <p className="text-xs text-slate-400">{linkingSheetCompany.company_name} ({linkingSheetCompany.company_id})</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setLinkingSheetCompany(null)}
-                className="p-1 rounded-xl hover:bg-slate-800 text-slate-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => setLinkingSheetCompany(null)}
+          title="Link Dedicated Google Sheet"
+          subtitle={`${linkingSheetCompany.company_name} (${linkingSheetCompany.company_id})`}
+          headerIcon={<FileSpreadsheet className="w-5 h-5 text-indigo-400" />}
+          maxWidthClass="max-w-lg"
+          zIndexClass="z-[70]"
+          panelClassName="border-slate-700"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4 text-slate-100"
+        >
 
             {/* Architecture Explanation Banner */}
             <div className="p-3 bg-indigo-950/50 border border-indigo-800/60 rounded-xl text-xs space-y-1 text-indigo-200">
@@ -2579,36 +2562,29 @@ function setupMasterSheets() {
                 </button>
               )}
             </div>
-          </div>
-        </div>
+        </AppModal>
       )}
 
       {/* Auto-Create All Master Tabs Modal */}
       {isInitTabsModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-700 rounded-3xl p-5 sm:p-6 w-full max-w-lg shadow-2xl space-y-4 text-slate-100 max-h-[90vh] overflow-y-auto">
-            {/* Header */}
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
-                  <Zap className="w-5 h-5 fill-amber-400" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-base text-white">Auto-Create Master Sheet Tabs</h3>
-                  <p className="text-xs text-slate-400">Self-Healing Multi-Tenant System</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsInitTabsModalOpen(false);
-                  setInitTabsFeedback(null);
-                }}
-                className="p-1.5 rounded-xl hover:bg-slate-800 text-slate-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        <AppModal
+          isOpen={true}
+          onClose={() => {
+            setIsInitTabsModalOpen(false);
+            setInitTabsFeedback(null);
+          }}
+          title="Auto-Create Master Sheet Tabs"
+          subtitle="Self-Healing Multi-Tenant System"
+          headerIcon={
+            <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
+              <Zap className="w-5 h-5 fill-amber-400" />
             </div>
+          }
+          maxWidthClass="max-w-lg"
+          zIndexClass="z-[70]"
+          panelClassName="border-slate-700"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4 text-slate-100"
+        >
 
             {/* Explanatory Banner */}
             <div className="p-3.5 bg-slate-950 rounded-2xl border border-slate-800 space-y-2 text-xs">
@@ -2762,62 +2738,48 @@ function setupMasterSheets() {
                 Done
               </button>
             </div>
-          </div>
-        </div>
+        </AppModal>
       )}
 
       {/* Full Code.gs Source Viewer & Direct Copy Modal */}
       {isViewCodeModalOpen && (
-        <div className="fixed inset-0 z-[60] bg-slate-950/90 backdrop-blur-md flex flex-col p-0 sm:p-3 md:p-4 overflow-hidden animate-fadeIn">
-          <div className="bg-slate-900 sm:border sm:border-slate-800 sm:rounded-3xl w-full max-w-5xl h-full sm:h-[94vh] mx-auto flex flex-col shadow-2xl overflow-hidden">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-800 p-3.5 sm:p-4 bg-slate-900 shrink-0 sticky top-0 z-10 shadow-md">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center border border-indigo-500/30">
-                  <FileSpreadsheet className="w-5 h-5 text-indigo-400" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="font-bold text-sm text-white">Full Master Code.gs</h3>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-mono font-bold border border-emerald-500/30">
-                      {codeLineCount.toLocaleString()} Lines
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-mono hidden sm:inline">
-                      ~{codeSizeKb} KB
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-400">Complete Google Apps Script multi-tenant router and tabs generator</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleCopyCodeFromModal}
-                  className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-indigo-600/20 transition cursor-pointer"
-                >
-                  {copiedFullCode ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span className="hidden sm:inline">{copiedFullCode ? 'Copied All!' : `Copy All (${codeLineCount.toLocaleString()} Lines)`}</span>
-                  <span className="sm:hidden">{copiedFullCode ? 'Copied!' : 'Copy All'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadCodeGs}
-                  className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 text-xs font-bold flex items-center gap-1.5 border border-slate-700 transition cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Download .gs</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsViewCodeModalOpen(false)}
-                  className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
-                  title="Close viewer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => setIsViewCodeModalOpen(false)}
+          title="Full Master Code.gs"
+          headerMeta={`${codeLineCount.toLocaleString()} Lines • ~${codeSizeKb} KB`}
+          subtitle="Complete Google Apps Script multi-tenant router and tabs generator"
+          headerIcon={
+            <div className="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center border border-indigo-500/30">
+              <FileSpreadsheet className="w-5 h-5 text-indigo-400" />
             </div>
+          }
+          headerActions={
+            <>
+              <button
+                type="button"
+                onClick={handleCopyCodeFromModal}
+                className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-indigo-600/20 transition cursor-pointer"
+              >
+                {copiedFullCode ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
+                <span className="hidden sm:inline">{copiedFullCode ? 'Copied All!' : `Copy All (${codeLineCount.toLocaleString()} Lines)`}</span>
+                <span className="sm:hidden">{copiedFullCode ? 'Copied!' : 'Copy All'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadCodeGs}
+                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 text-xs font-bold flex items-center gap-1.5 border border-slate-700 transition cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Download .gs</span>
+              </button>
+            </>
+          }
+          maxWidthClass="max-w-5xl"
+          zIndexClass="z-[70]"
+          panelClassName="h-full sm:h-[94vh]"
+          bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
+        >
 
             {/* Quick Note */}
             <div className="px-4 py-2.5 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0 text-xs">
@@ -2838,27 +2800,22 @@ function setupMasterSheets() {
                 fullCodeContent || '// Loading code content...'
               )}
             </div>
-          </div>
-        </div>
+        </AppModal>
       )}
 
       {/* Tenant Package & Limits Configurator Modal */}
       {selectedCompanyForPkgModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-amber-500/30 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 animate-fadeIn">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <Package className="w-5 h-5 text-amber-400" />
-                Configure Tenant Package & Limits
-              </h3>
-              <button
-                type="button"
-                onClick={() => setSelectedCompanyForPkgModal(null)}
-                className="text-slate-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => setSelectedCompanyForPkgModal(null)}
+          title="Configure Tenant Package & Limits"
+          subtitle={selectedCompanyForPkgModal.company_name}
+          headerIcon={<Package className="w-5 h-5 text-amber-400" />}
+          maxWidthClass="max-w-lg"
+          zIndexClass="z-[70]"
+          panelClassName="border-amber-500/30"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+        >
 
             <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 text-xs space-y-1">
               <div className="flex items-center justify-between">
@@ -3005,28 +2962,24 @@ function setupMasterSheets() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </AppModal>
       )}
 
       {/* Purge All Test Companies (Keep Demo Only) Confirmation Modal */}
       {isPurgeModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-rose-500/40 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 animate-fadeIn">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                <Trash2 className="w-5 h-5 text-rose-400" />
-                <span>Purge Test Companies (Keep Demo Only)</span>
-              </h3>
-              <button
-                type="button"
-                disabled={isPurgingTestCompanies}
-                onClick={() => setIsPurgeModalOpen(false)}
-                className="text-slate-400 hover:text-white disabled:opacity-40 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => {
+            if (!isPurgingTestCompanies) setIsPurgeModalOpen(false);
+          }}
+          closeOnBackdrop={!isPurgingTestCompanies}
+          title="Purge Test Companies (Keep Demo Only)"
+          headerIcon={<Trash2 className="w-5 h-5 text-rose-400" />}
+          maxWidthClass="max-w-lg"
+          zIndexClass="z-[70]"
+          panelClassName="border-rose-500/40"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+        >
 
             <div className="space-y-3 text-xs text-slate-300">
               <div className="p-3 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 space-y-1">
@@ -3127,28 +3080,24 @@ function setupMasterSheets() {
                 </button>
               )}
             </div>
-          </div>
-        </div>
+        </AppModal>
       )}
 
       {/* Delete Single Company Confirmation Modal */}
       {companyToDelete && (
-        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-rose-500/40 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 animate-fadeIn">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Trash2 className="w-5 h-5 text-rose-400" />
-                <span>Delete Tenant Company</span>
-              </h3>
-              <button
-                type="button"
-                disabled={isDeletingCompany}
-                onClick={() => setCompanyToDelete(null)}
-                className="text-slate-400 hover:text-white disabled:opacity-40 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <AppModal
+          isOpen={true}
+          onClose={() => {
+            if (!isDeletingCompany) setCompanyToDelete(null);
+          }}
+          closeOnBackdrop={!isDeletingCompany}
+          title="Delete Tenant Company"
+          headerIcon={<Trash2 className="w-5 h-5 text-rose-400" />}
+          maxWidthClass="max-w-md"
+          zIndexClass="z-[70]"
+          panelClassName="border-rose-500/40"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4"
+        >
 
             <div className="space-y-3 text-xs text-slate-300">
               <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
@@ -3207,9 +3156,8 @@ function setupMasterSheets() {
                 )}
               </button>
             </div>
-          </div>
-        </div>
+        </AppModal>
       )}
-    </div>
+    </>
   );
 };

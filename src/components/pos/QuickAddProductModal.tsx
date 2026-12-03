@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Product } from '../../types';
 import { addQuickProduct } from '../../db/roomDatabase';
-import { Plus, X, Sparkles, Package, DollarSign, Layers, Tag, Check } from 'lucide-react';
+import { Plus, Sparkles, Package, DollarSign, Layers, Tag, Check } from 'lucide-react';
+import { AppModal } from '../ui/AppModal';
 
 interface QuickAddProductModalProps {
   isOpen: boolean;
@@ -68,32 +69,23 @@ export const QuickAddProductModal: React.FC<QuickAddProductModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden text-slate-900 flex flex-col">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 p-5 text-white flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="p-2.5 rounded-2xl bg-white/20 text-white shadow-inner">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-black tracking-tight">Quick Add &amp; Sell Product</h3>
-              <p className="text-xs text-emerald-100">
-                Instantly save as inventory item &amp; add directly to counter cart
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white transition"
-          >
-            <X className="w-4 h-4" />
-          </button>
+    <AppModal
+      isOpen={isOpen}
+      onClose={onClose}
+      modalId="quick_add_product_modal"
+      theme="light"
+      title="Quick Add & Sell Product"
+      subtitle="Instantly save as inventory item & add directly to counter cart"
+      headerIcon={
+        <div className="p-2 rounded-xl bg-white/20 text-white shadow-inner">
+          <Sparkles className="w-5 h-5" />
         </div>
-
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+      }
+      headerClassName="bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 border-emerald-700/60 text-white"
+      maxWidthClass="max-w-md"
+    >
+      {/* Form Body */}
+      <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4">
           {error && (
             <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-2xl">
               {error}
@@ -236,8 +228,7 @@ export const QuickAddProductModal: React.FC<QuickAddProductModalProps> = ({
               <span>Save &amp; Add to Cart</span>
             </button>
           </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </AppModal>
   );
 };

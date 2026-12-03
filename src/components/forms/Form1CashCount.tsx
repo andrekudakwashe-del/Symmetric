@@ -6,6 +6,10 @@ import {
   getCashCounts,
   getCashCountForStaffAndDate,
   getTodayDateString,
+  getActiveBusinessDate,
+  isBusinessDayClosed,
+  getBusinessDayClosureByDate,
+  getCurrentBranchId,
   subscribeToDatabase,
   getSalespeople,
   isSupervisorOrAbove,
@@ -37,6 +41,7 @@ import confetti from 'canvas-confetti';
 
 interface Form1CashCountProps {
   currentUser: Salesperson;
+  initialDate?: string | null;
   onNavigateToReconcile?: () => void;
   onNavigateToCashLog?: () => void;
   onNavigateToHome?: () => void;
@@ -44,12 +49,17 @@ interface Form1CashCountProps {
 
 export const Form1CashCount: React.FC<Form1CashCountProps> = ({
   currentUser,
+  initialDate = null,
   onNavigateToReconcile,
   onNavigateToCashLog,
   onNavigateToHome,
 }) => {
+  const activeBranchId = getCurrentBranchId() || currentUser?.branchId || currentUser?.branch_id;
   const today = getTodayDateString();
-  const [date, setDate] = useState<string>(today);
+  const [activeBusinessDate, setActiveBusinessDate] = useState<string>(() =>
+    getActiveBusinessDate(activeBranchId)
+  );
+  const [date, setDate] = useState<string>(() => initialDate || getActiveBusinessDate(activeBranchId));
 
   const isSupervisorOrAdmin =
     isSupervisorOrAbove(currentUser.role) ||
@@ -82,9 +92,11 @@ export const Form1CashCount: React.FC<Form1CashCountProps> = ({
   const [hasUnsavedLocalEdit, setHasUnsavedLocalEdit] = useState(false);
   const [, setDbRefreshTick] = useState(0);
 
-  const isToday = date === today;
+  const dayClosure = getBusinessDayClosureByDate(date, activeBranchId);
+  const isDayClosed = isBusinessDayClosed(date, activeBranchId);
+  const isToday = date === activeBusinessDate;
   const isAdmin = currentUser.role === 'Admin' || isSupervisorOrAdmin;
-  const isEditable = isAdmin || isToday; // Staff can only edit today; Admins can edit any day
+  const isEditable = !isDayClosed && (isAdmin || isToday); // Sealed Z-Report days are strictly immutable until Owner reopens
 
   // Load saved cash count for selected staff & date whenever date or staff changes
   const loadSavedCountForDate = (targetDate: string, targetStaffId: string, preserveSuccessBanner = false) => {
@@ -92,7 +104,8 @@ export const Form1CashCount: React.FC<Form1CashCountProps> = ({
     if (saved) {
       const loadedQty: Record<number, number> = {};
       DENOMINATIONS_LIST.forEach((d) => {
-        const val = saved.denominations[String(d)] || saved.denominations[d as unknown as string] || 0;
+        const denoms = saved.denominations || {};
+        const val = Number(denoms[String(d)] ?? denoms[d as unknown as string] ?? 0) || 0;
         loadedQty[d] = val;
       });
       setQuantities(loadedQty);
@@ -120,19 +133,24 @@ export const Form1CashCount: React.FC<Form1CashCountProps> = ({
   useEffect(() => {
     const handleRemoteSync = () => {
       setDbRefreshTick((t) => t + 1);
+      setActiveBusinessDate(getActiveBusinessDate(activeBranchId));
       if (!hasUnsavedLocalEdit) {
         loadSavedCountForDate(date, selectedStaffId, true);
       }
     };
     const unsub = subscribeToDatabase(handleRemoteSync);
     window.addEventListener('saimetric_cash_counts_updated', handleRemoteSync);
+    window.addEventListener('saimetric_eod_completed', handleRemoteSync);
+    window.addEventListener('saimetric_business_day_updated', handleRemoteSync);
     window.addEventListener('mesh-catchup-completed', handleRemoteSync);
     return () => {
       unsub();
       window.removeEventListener('saimetric_cash_counts_updated', handleRemoteSync);
+      window.removeEventListener('saimetric_eod_completed', handleRemoteSync);
+      window.removeEventListener('saimetric_business_day_updated', handleRemoteSync);
       window.removeEventListener('mesh-catchup-completed', handleRemoteSync);
     };
-  }, [date, selectedStaffId, hasUnsavedLocalEdit]);
+  }, [date, selectedStaffId, hasUnsavedLocalEdit, activeBranchId]);
 
   const pastCounts = getCashCounts();
 
@@ -188,8 +206,10 @@ export const Form1CashCount: React.FC<Form1CashCountProps> = ({
   };
 
   const handleSave = (targetAction: 'stay' | 'next' | 'home' = 'stay') => {
+    if (isDayClosed) {
+      return;
+    }
     if (!isEditable) {
-      alert('Only today’s cash count can be edited.');
       return;
     }
 
@@ -352,10 +372,10 @@ export const Form1CashCount: React.FC<Form1CashCountProps> = ({
             {!isToday && (
               <button
                 type="button"
-                onClick={() => setDate(today)}
+                onClick={() => setDate(activeBusinessDate)}
                 className="px-2 py-1 bg-[#6A4DFF]/20 hover:bg-[#6A4DFF]/40 text-[#6A4DFF] border border-[#6A4DFF]/40 rounded-lg text-[11px] font-bold transition"
               >
-                Go to Today
+                Active Trading Day ({activeBusinessDate})
               </button>
             )}
           </div>
@@ -363,7 +383,26 @@ export const Form1CashCount: React.FC<Form1CashCountProps> = ({
 
         {/* Daily report status badge */}
         <div className="mt-2.5">
-          {!isEditable ? (
+          {isDayClosed ? (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-rose-950/50 border border-rose-500/40 text-rose-200 text-xs">
+              <div className="flex items-center space-x-2">
+                <Lock className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>
+                  <strong>DAY CLOSED (Z-REPORT LOCKED{dayClosure?.zReportNumber ? ` • ${dayClosure.zReportNumber}` : ''}):</strong>{' '}
+                  {date} is sealed and read-only. Switch to Active Trading Day ({activeBusinessDate}) to record new counts.
+                </span>
+              </div>
+              {date !== activeBusinessDate && (
+                <button
+                  type="button"
+                  onClick={() => setDate(activeBusinessDate)}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shrink-0 transition"
+                >
+                  Switch to {activeBusinessDate}
+                </button>
+              )}
+            </div>
+          ) : !isEditable ? (
             <div className="flex items-center space-x-2 px-3 py-2 rounded-xl bg-amber-950/40 border border-amber-500/30 text-amber-300 text-xs">
               <Lock className="w-4 h-4 text-amber-400 shrink-0" />
               <span>
@@ -381,14 +420,14 @@ export const Form1CashCount: React.FC<Form1CashCountProps> = ({
             <div className="flex items-center space-x-2 px-3 py-2 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-xs">
               <Edit3 className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>
-                <strong>Saved Form Loaded ({date}):</strong> Showing your saved cash count for today. Any modifications will update this record upon saving.
+                <strong>Saved Form Loaded ({date}):</strong> Showing your saved cash count for the active trading day. Any modifications will update this record upon saving.
               </span>
             </div>
           ) : (
             <div className="flex items-center space-x-2 px-3 py-2 rounded-xl bg-slate-950/40 border border-slate-800 text-slate-400 text-xs">
               <Sparkles className="w-4 h-4 text-[#FF8A00] shrink-0" />
               <span>
-                <strong>New Cash Count ({date}):</strong> Enter your denominations count for today and click save.
+                <strong>New Cash Count ({date}):</strong> Enter your denominations count for the active trading day and click save.
               </span>
             </div>
           )}
@@ -421,7 +460,7 @@ export const Form1CashCount: React.FC<Form1CashCountProps> = ({
                   </div>
                   <div className="text-right">
                     <span className="text-base font-black font-mono-num text-emerald-400">
-                      ${count.finalCashOutTotal.toFixed(2)}
+                      ${(Number(count.finalCashOutTotal ?? (count as any).totalAmount) || 0).toFixed(2)}
                     </span>
                     <span className="text-[10px] block text-slate-500">Sheet "CashLog" Synced</span>
                   </div>
@@ -649,7 +688,7 @@ export const Form1CashCount: React.FC<Form1CashCountProps> = ({
                   <span className="text-sm font-bold text-white">Cash Count Saved & Queued!</span>
                 </div>
                 <p className="text-xs text-emerald-300/90 leading-relaxed">
-                  Saved <strong>${savedSuccess.finalCashOutTotal.toFixed(2)}</strong> as <span className="font-mono-num">physical_count</span> for {savedSuccess.staffName} on {savedSuccess.date}.
+                  Saved <strong>${(Number(savedSuccess.finalCashOutTotal) || 0).toFixed(2)}</strong> as <span className="font-mono-num">physical_count</span> for {savedSuccess.staffName} on {savedSuccess.date}.
                   Recorded to unified <strong>cashMovements</strong> ledger for Form 4 reconciliation.
                 </p>
 

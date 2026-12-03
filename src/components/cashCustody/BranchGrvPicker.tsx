@@ -84,8 +84,8 @@ export const BranchGrvPicker: React.FC<BranchGrvPickerProps> = ({
         (g.invoiceNo || '').toLowerCase().includes(q) ||
         (g.branchName || '').toLowerCase().includes(q) ||
         (g.id || '').toLowerCase().includes(q) ||
-        g.totalCost.toFixed(2).includes(q) ||
-        g.totalCost.toString().includes(q) ||
+        (Number(g.totalCost) || 0).toFixed(2).includes(q) ||
+        String(g.totalCost ?? '').includes(q) ||
         itemMatch
       );
     });
@@ -202,11 +202,11 @@ export const BranchGrvPicker: React.FC<BranchGrvPickerProps> = ({
                   {selectedGrvObj?.supplierName || selectedSupplierName}
                 </span>
                 <span className="text-emerald-400 font-mono font-bold">
-                  ${parseFloat(selectedAmount || String(selectedGrvObj?.totalCost || 0)).toFixed(2)}
-                  {selectedGrvObj?.originalTotalCost && selectedGrvObj.originalTotalCost > selectedGrvObj.totalCost && (
+                  ${(Number(selectedAmount || selectedGrvObj?.totalCost) || 0).toFixed(2)}
+                  {selectedGrvObj?.originalTotalCost && selectedGrvObj.originalTotalCost > (Number(selectedGrvObj.totalCost) || 0) && (
                     <span className="ml-1.5 text-[10px] font-medium text-amber-300">
-                      (Balance of ${selectedGrvObj.originalTotalCost.toFixed(2)}
-                      {selectedGrvObj.tillPaidAmount ? ` · $${selectedGrvObj.tillPaidAmount.toFixed(2)} paid at Till` : ''})
+                      (Balance of ${(Number(selectedGrvObj.originalTotalCost) || 0).toFixed(2)}
+                      {selectedGrvObj.tillPaidAmount ? ` · $${(Number(selectedGrvObj.tillPaidAmount) || 0).toFixed(2)} paid at Till` : ''})
                     </span>
                   )}
                 </span>
@@ -235,7 +235,7 @@ export const BranchGrvPicker: React.FC<BranchGrvPickerProps> = ({
                       </span>
                     </span>
                     <span className="font-mono font-semibold text-emerald-300 shrink-0">
-                      ${it.lineTotal.toFixed(2)}
+                      ${(Number(it.lineTotal ?? (Number(it.unitCost) || 0) * (Number(it.qty) || 0)) || 0).toFixed(2)}
                     </span>
                   </div>
                 ))}
@@ -279,7 +279,7 @@ export const BranchGrvPicker: React.FC<BranchGrvPickerProps> = ({
                     </span>
                   </div>
                   <span className="text-xs font-mono font-bold text-emerald-400 shrink-0">
-                    ${group.subtotal.toFixed(2)}
+                    ${(Number(group.subtotal) || 0).toFixed(2)}
                   </span>
                 </button>
 
@@ -333,19 +333,19 @@ export const BranchGrvPicker: React.FC<BranchGrvPickerProps> = ({
                                   </span>
                                 )}
                               </div>
-                              {g.originalTotalCost && g.originalTotalCost > g.totalCost && (
+                              {g.originalTotalCost && g.originalTotalCost > (Number(g.totalCost) || 0) && (
                                 <div className="inline-flex items-center flex-wrap gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-[10px] text-amber-200 font-medium">
                                   {g.tillPaidAmount && g.tillPaidAmount > 0 ? (
-                                    <span>Paid ${g.tillPaidAmount.toFixed(2)} at Till</span>
+                                    <span>Paid ${(Number(g.tillPaidAmount) || 0).toFixed(2)} at Till</span>
                                   ) : null}
                                   {g.custodyPaidAmount && g.custodyPaidAmount > 0 ? (
                                     <span>
                                       {g.tillPaidAmount && g.tillPaidAmount > 0 ? '· ' : ''}
-                                      Paid ${g.custodyPaidAmount.toFixed(2)} from Safe
+                                      Paid ${(Number(g.custodyPaidAmount) || 0).toFixed(2)} from Safe
                                     </span>
                                   ) : null}
                                   <span className="text-slate-400 font-mono">
-                                    · Balance of ${g.originalTotalCost.toFixed(2)}
+                                    · Balance of ${(Number(g.originalTotalCost) || 0).toFixed(2)}
                                   </span>
                                 </div>
                               )}
@@ -353,7 +353,7 @@ export const BranchGrvPicker: React.FC<BranchGrvPickerProps> = ({
 
                             <div className="text-right shrink-0 flex flex-col items-end gap-1">
                               <div className="font-mono font-bold text-white text-xs">
-                                ${g.totalCost.toFixed(2)}
+                                ${(Number(g.totalCost) || 0).toFixed(2)}
                               </div>
                               {g.originalTotalCost && g.originalTotalCost > g.totalCost && (
                                 <div className="text-[9px] font-mono text-amber-300 uppercase tracking-wide">
@@ -428,7 +428,7 @@ export const BranchGrvPicker: React.FC<BranchGrvPickerProps> = ({
                                         ${formatUnitCost(item.unitCost)}
                                       </span>
                                       <span className="col-span-2 text-right font-mono font-bold text-emerald-400 text-[10px]">
-                                        ${item.lineTotal.toFixed(2)}
+                                        ${(Number(item.lineTotal ?? (Number(item.unitCost) || 0) * (Number(item.qty) || 0)) || 0).toFixed(2)}
                                       </span>
                                     </div>
                                   ))}
